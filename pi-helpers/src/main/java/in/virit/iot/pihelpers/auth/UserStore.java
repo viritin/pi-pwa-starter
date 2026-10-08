@@ -3,6 +3,8 @@ package in.virit.iot.pihelpers.auth;
 import in.virit.iot.pihelpers.Json;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -33,6 +35,9 @@ public class UserStore {
 
     @ConfigProperty(name = "starter.users-dir", defaultValue = "${user.home}/.pipwa/users")
     String usersDir;
+
+    @Inject
+    Event<UserDeleted> userDeleted;
 
     private final ConcurrentHashMap<String, User> usersByName = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, String> userByCredentialId = new ConcurrentHashMap<>();
@@ -82,6 +87,25 @@ public class UserStore {
         save(user);
     }
 
+    /**
+     * Claims a username for a new account: creates the user unless the name is
+     * taken, as one step, so two people registering the same name at once cannot
+     * both end up with a passkey on one account.
+     *
+     * @return false if a user of that name already exists
+     */
+    public synchronized boolean createIfAbsent(String username, String displayName, Set<String> roles) {
+        if (usersByName.containsKey(username)) {
+            return false;
+        }
+        save(User.of(username, displayName, roles));
+        return true;
+    }
+
+    public int count() {
+        return usersByName.size();
+    }
+
     public synchronized void addCredential(String username, Credential credential) {
         User user = usersByName.getOrDefault(username, User.of(username, username, Set.of("user")));
         save(user.withAdded(credential));
@@ -102,7 +126,14 @@ public class UserStore {
         if (removed != null) {
             removed.credentials().forEach(c -> userByCredentialId.remove(c.credentialId()));
             deleteFile(userFile(username));
+            if (userDeleted != null) { // null when constructed outside CDI, as in unit tests
+                userDeleted.fire(new UserDeleted(username));
+            }
         }
+    }
+
+    /** Fired after a user is removed, so data kept elsewhere for that user can go too. */
+    public record UserDeleted(String username) {
     }
 
     private void save(User user) {

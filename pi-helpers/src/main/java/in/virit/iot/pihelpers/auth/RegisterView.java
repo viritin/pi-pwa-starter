@@ -46,7 +46,7 @@ public class RegisterView extends StandalonePage implements BeforeEnterObserver 
     /** A valid invitation: show who it is for and enroll the passkey. */
     static class InviteCard extends Card {
         InviteCard(String token, InviteToken invite) {
-            setWidth("24rem");
+            LoginView.setCardWidth(this);
             var who = invite.displayName() == null || invite.displayName().isBlank()
                     ? invite.username() : invite.displayName() + " (" + invite.username() + ")";
             add(new ContentColumn(new H1("You're invited"),
@@ -81,7 +81,7 @@ public class RegisterView extends StandalonePage implements BeforeEnterObserver 
     /** A missing, spent or expired link. */
     static class InvalidCard extends Card {
         InvalidCard() {
-            setWidth("24rem");
+            LoginView.setCardWidth(this);
             add(new H1("Link not valid"),
                     new Paragraph("This registration link is invalid, has already been used or has expired. "
                             + "Ask an administrator for a new one."));

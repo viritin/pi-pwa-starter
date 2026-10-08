@@ -17,12 +17,18 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * Our own registration endpoints, so a passkey can only be enrolled with a valid
- * invitation (or, once, by the first administrator in {@link AuthConfig#bootstrapMode()}).
+ * invitation (or, once, by the first administrator in {@link AuthConfig#bootstrapMode()},
+ * or by anyone claiming a free username under {@link AuthConfig#openRegistration()}).
  * The extension's built-in register endpoint stays disabled because it would let
  * anyone register any username. Login needs no such gate, so that one uses the
  * built-in {@code /q/webauthn/login} endpoint.
@@ -40,6 +46,9 @@ public class PasskeyRoutes {
 
     private static final Logger LOG = Logger.getLogger(PasskeyRoutes.class);
 
+    /** What a self-chosen username may be: the same characters the admin forms allow, and not too long. */
+    public static final Pattern USERNAME = Pattern.compile("[a-zA-Z0-9._-]{1,32}");
+
     @Inject
     WebAuthnSecurity security;
     @Inject
@@ -48,6 +57,17 @@ public class PasskeyRoutes {
     UserStore users;
     @Inject
     AuthConfig auth;
+
+    /**
+     * The display name asked for with a registration challenge, by username: the
+     * bundled webauthn.js sends it only with the challenge request, and the
+     * register call that follows carries the username alone. Kept briefly and
+     * bounded, as anyone can ask for challenges.
+     */
+    private final Map<String, PendingName> pendingDisplayNames = new ConcurrentHashMap<>();
+
+    private record PendingName(String displayName, Instant at) {
+    }
 
     public void routes(@Observes Router router) {
         // The invite token travels as a path segment because the bundled webauthn.js
@@ -61,6 +81,7 @@ public class PasskeyRoutes {
     private void registerOptions(RoutingContext ctx) {
         withRequestContext(() ->
                 blocking(() -> target(ctx))
+                        .invoke(t -> rememberDisplayName(t.username(), ctx.queryParams().get("displayName")))
                         .flatMap(t -> security.getRegisterChallenge(t.username(), t.displayName(), ctx))
                         .map(security::toJsonString))
                 .subscribe().with(json -> okJson(ctx, json), err -> fail(ctx, err));
@@ -72,7 +93,12 @@ public class PasskeyRoutes {
                 blocking(() -> target(ctx)).flatMap(t ->
                         security.register(t.username(), body, ctx)
                                 .flatMap(record -> blocking(() -> {
-                                    users.ensureUser(t.username(), t.displayName(), t.roles());
+                                    if (!t.newAccount()) {
+                                        users.ensureUser(t.username(), t.displayName(), t.roles());
+                                    } else if (!users.createIfAbsent(t.username(), t.displayName(), t.roles())) {
+                                        // Someone claimed the name between the challenge and now
+                                        throw new IllegalArgumentException("That username was just taken. Pick another.");
+                                    }
                                     return record;
                                 }))
                                 .call(record -> storage.create(record))
@@ -84,6 +110,7 @@ public class PasskeyRoutes {
                                 }))
                                 .replaceWith(t)))
                 .subscribe().with(t -> {
+                    pendingDisplayNames.remove(t.username());
                     security.rememberUser(t.username(), ctx);
                     ok(ctx);
                 }, err -> fail(ctx, err));
@@ -95,16 +122,64 @@ public class PasskeyRoutes {
         if (token != null && !token.isBlank()) {
             InviteToken invite = users.findInvite(token).filter(InviteToken::valid)
                     .orElseThrow(() -> new IllegalArgumentException("This registration link is invalid or has expired."));
-            return new Target(invite.username(), invite.displayName(), invite.roles(), token);
+            return new Target(invite.username(), invite.displayName(), invite.roles(), token, false);
         }
         if (auth.bootstrapMode()) {
             String username = require(ctx.queryParams().get("username"), "A username is required.");
-            String displayName = ctx.queryParams().get("displayName");
+            String displayName = displayName(ctx, username.trim());
             return new Target(username.trim(),
                     displayName == null || displayName.isBlank() ? username.trim() : displayName.trim(),
-                    Set.of("admin", "user"), null);
+                    Set.of("admin", "user"), null, false);
+        }
+        if (auth.openRegistration()) {
+            String username = require(ctx.queryParams().get("username"), "A username is required.").trim();
+            String displayName = displayName(ctx, username);
+            String problem = openRegistrationProblem(username);
+            if (problem != null) {
+                throw new IllegalArgumentException(problem);
+            }
+            // A stranger's display name is shown back to them only; still, keep it short
+            String shown = displayName == null || displayName.isBlank() ? username : displayName.trim();
+            return new Target(username, shown.length() > 64 ? shown.substring(0, 64) : shown,
+                    Set.of("user"), null, true);
         }
         throw new IllegalArgumentException("Registration is only possible through an invitation link.");
+    }
+
+    /**
+     * Why this username cannot be claimed under open registration right now, or
+     * null if it can. The sign-up form asks the same before starting the ceremony,
+     * so the user sees the reason; here it is enforced.
+     */
+    public String openRegistrationProblem(String username) {
+        if (username == null || !USERNAME.matcher(username).matches()) {
+            return "Use 1–32 letters, numbers, dots, dashes or underscores.";
+        }
+        if (users.find(username).isPresent()) {
+            return "That username is taken. Pick another.";
+        }
+        if (users.count() >= auth.maxUsers()) {
+            return "This demo has as many accounts as it can take right now. Try again later.";
+        }
+        return null;
+    }
+
+    /** The display name from this request, or the one given with the user's challenge. */
+    private String displayName(RoutingContext ctx, String username) {
+        String given = ctx.queryParams().get("displayName");
+        if (given != null) {
+            return given;
+        }
+        PendingName pending = pendingDisplayNames.get(username);
+        return pending == null ? null : pending.displayName();
+    }
+
+    private void rememberDisplayName(String username, String displayName) {
+        Instant now = Instant.now();
+        pendingDisplayNames.values().removeIf(p -> p.at().isBefore(now.minus(Duration.ofMinutes(10))));
+        if (displayName != null && !displayName.isBlank() && pendingDisplayNames.size() < 1000) {
+            pendingDisplayNames.put(username, new PendingName(displayName, now));
+        }
     }
 
     private static String require(String value, String message) {
@@ -140,6 +215,7 @@ public class PasskeyRoutes {
         ctx.response().setStatusCode(400).putHeader(HttpHeaders.CONTENT_TYPE, "text/plain").end(message);
     }
 
-    private record Target(String username, String displayName, Set<String> roles, String token) {
+    /** {@code newAccount}: the username is claimed by this registration rather than given by an invite. */
+    private record Target(String username, String displayName, Set<String> roles, String token, boolean newAccount) {
     }
 }

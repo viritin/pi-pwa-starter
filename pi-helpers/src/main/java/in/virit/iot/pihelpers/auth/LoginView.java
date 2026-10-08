@@ -18,13 +18,15 @@ import com.vaadin.flow.router.Route;
 import jakarta.inject.Inject;
 import org.vaadin.firitin.util.style.LumoProps;
 
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
  * Passwordless sign-in. Normally a single "Sign in with a passkey" button that
  * lets the browser offer any passkey registered for this device (discoverable
  * credentials). Before the first passkey exists it doubles as the one-time setup
- * screen for enrolling the first administrator.
+ * screen for enrolling the first administrator, and with open registration it
+ * offers creating an account next to signing in.
  */
 @Route(value = "login", autoLayout = false)
 @Menu(title = "Sign in", icon = "vaadin:sign-in", order = 90)
@@ -38,8 +40,20 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
     private static final String CONTINUE = "continue";
 
     @Inject
-    public LoginView(AuthConfig auth) {
-        add(auth.bootstrapMode() ? new FirstAdminCard() : new SignInCard());
+    public LoginView(AuthConfig auth, PasskeyRoutes routes) {
+        if (auth.bootstrapMode()) {
+            add(SignUpCard.firstAdmin());
+        } else if (auth.openRegistration()) {
+            add(new SignInCard(), SignUpCard.open(routes));
+        } else {
+            add(new SignInCard());
+        }
+    }
+
+    /** One width for the cards on the sign-in pages, so stacked ones line up; never wider than the screen. */
+    static void setCardWidth(Card card) {
+        card.setWidth("24rem");
+        card.setMaxWidth("100%");
     }
 
     /**
@@ -91,7 +105,7 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
     /** The ordinary case: sign in with an existing passkey. */
     static class SignInCard extends Card {
         SignInCard() {
-            setWidth("22rem");
+            setCardWidth(this);
             add(new ContentColumn(new H1("Welcome back"),
                     new Lead("Use the passkey you registered on this device."),
                     new SignInButton(),
@@ -116,18 +130,47 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
         }
     }
 
-    /** Shown until the first passkey exists: enroll the initial administrator. */
-    static class FirstAdminCard extends Card {
-        private final UsernameField username = new UsernameField();
-        private final TextField displayName = new TextField("Display name");
+    /**
+     * A username and a passkey make an account: the first administrator's while no
+     * passkey exists, or anyone's under open registration. The server decides the
+     * roles; this form only asks for the name.
+     */
+    static class SignUpCard extends Card {
+        private final UsernameField username;
+        /** Only the first administrator is asked for one; an open account goes by its username. */
+        private final TextField displayName;
+        private final Function<String, String> problem;
+        private final String failureMessage;
 
-        FirstAdminCard() {
-            setWidth("24rem");
-            displayName.setWidthFull();
-            add(new ContentColumn(new H1("Set up sign-in"),
-                    new Paragraph("Authentication is on but no one is registered yet. "
-                            + "Create the first administrator by enrolling a passkey."),
-                    username, displayName, new CreateButton(), new SecureContextHint()));
+        static SignUpCard firstAdmin() {
+            return new SignUpCard("Set up sign-in",
+                    "Authentication is on but no one is registered yet. "
+                            + "Create the first administrator by enrolling a passkey.",
+                    "Administrator username", "Create administrator passkey", "first-admin", true,
+                    name -> null, "Could not create the administrator passkey.");
+        }
+
+        static SignUpCard open(PasskeyRoutes routes) {
+            return new SignUpCard("New here?",
+                    "Create an account with a passkey: pick a username, and your device "
+                            + "keeps the key. No password, no email.",
+                    "Username", "Create account", "sign-up", false,
+                    routes::openRegistrationProblem, "Could not create the account.");
+        }
+
+        private SignUpCard(String title, String intro, String usernameLabel, String createText, String idPrefix,
+                           boolean firstAdmin, Function<String, String> problem, String failureMessage) {
+            this.problem = problem;
+            this.failureMessage = failureMessage;
+            username = new UsernameField(usernameLabel, idPrefix + "-username");
+            displayName = new DisplayNameField();
+            displayName.setVisible(firstAdmin);
+            setCardWidth(this);
+            // Under open registration the sign-in card above already says passkeys need HTTPS
+            var hint = new SecureContextHint();
+            hint.setVisible(firstAdmin);
+            add(new ContentColumn(new H1(title), new Paragraph(intro),
+                    username, displayName, new CreateButton(createText, idPrefix + "-create"), hint));
         }
 
         private void create() {
@@ -136,26 +179,40 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
                 username.setInvalid(true);
                 return;
             }
+            // Ask the server's rules first, so a taken name says so instead of failing the ceremony
+            String reason = problem.apply(user);
+            if (reason != null) {
+                username.setErrorMessage(reason);
+                username.setInvalid(true);
+                return;
+            }
             PasskeyClient.register(PasskeyRoutes.OPTIONS_PATH, PasskeyRoutes.REGISTER_PATH, user, displayName.getValue())
-                    .whenComplete((ok, err) ->
-                            afterCeremony(Boolean.TRUE.equals(ok), "Could not create the administrator passkey."));
+                    .whenComplete((ok, err) -> afterCeremony(Boolean.TRUE.equals(ok), failureMessage));
+        }
+
+        static class DisplayNameField extends TextField {
+            DisplayNameField() {
+                super("Display name");
+                setWidthFull();
+            }
         }
 
         static class UsernameField extends TextField {
-            UsernameField() {
-                super("Administrator username");
-                setId("first-admin-username");
+            UsernameField(String label, String id) {
+                super(label);
+                setId(id);
                 setHelperText("Letters, numbers, dot, dash and underscore.");
                 setPattern("[a-zA-Z0-9._-]+");
+                setMaxLength(32);
                 setRequired(true);
                 setWidthFull();
             }
         }
 
         class CreateButton extends Button {
-            CreateButton() {
-                super("Create administrator passkey", e -> create());
-                setId("first-admin-create");
+            CreateButton(String text, String id) {
+                super(text, e -> create());
+                setId(id);
                 addThemeVariants(ButtonVariant.LUMO_PRIMARY);
             }
         }
