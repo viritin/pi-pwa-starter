@@ -41,8 +41,8 @@ With auth on and no passkey registered yet, **Sign in** opens a one-time screen 
 enrolls the **first administrator**. After that, an administrator uses the **Users**
 view to create people and give each one a **single-use, expiring registration link**
 (`/register?token=…`). The link is shared by hand (Web Share on phones, or copy and
-paste), since no mail server is involved. Sign-in is usernameless: the browser offers
-whichever passkey is registered on the device.
+paste), since no mail server is involved. Deleting a user voids their links. Sign-in
+is usernameless: the browser offers whichever passkey is registered on the device.
 
 **Passkeys need a secure context:** HTTPS, or `localhost` during development.
 `navigator.credentials` is not available over `http://…local` or a LAN IP. Set the
@@ -58,52 +58,69 @@ quarkus.webauthn.origins=https://pi.example.org
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `starter.auth.enabled` | `false` | The single on/off switch. |
-| `starter.auth.open-registration` | `false` | Anyone may create an account with a free username, always as an ordinary `user` (meant for public demos). Never active during bootstrap. |
+| `starter.auth.open-registration` | `false` | Off: only invited people get in, through the link an administrator gives them. On: anyone may create an account with a free username, always as an ordinary `user` (meant for public demos). Never active during bootstrap. |
+| `starter.auth.default-access` | `signed-in` | Who may open a view without an access annotation: `signed-in` or `public`. |
+| `starter.auth.roles` | – | The application's own roles, comma separated, offered in **Users**. |
 | `starter.auth.max-users` | `500` | Cap on accounts created through open registration. |
 | `starter.auth.account-retention` | – | Removes accounts this long after their first passkey (e.g. `P7D`); unset keeps accounts. |
 | `starter.users-dir` | `~/.pipwa/users` | Where users, passkeys and invites are stored. |
 | `starter.app.name` | `Pi App` | Application name used in invite share texts. |
 
-## Wiring the gate in the application
+## Who may open which view
 
-Which routes are public depends on the application, so the library provides the
-building blocks and the application enforces access, typically in its `@Layout`:
+Annotate the views with the standard annotations; the library checks them on every
+navigation, also for views outside the application's `@Layout`:
+
+| Annotation | Who |
+| --- | --- |
+| `@AnonymousAllowed` | Anyone |
+| `@PermitAll` | Anyone signed in |
+| `@RolesAllowed("operator")` | People with one of the roles |
+| `@DenyAll` | Nobody |
+| none | Per `starter.auth.default-access`: signed-in people, or anyone |
+
+A visitor who needs to sign in is sent to the sign-in page and back to the view
+afterwards. Someone signed in without the role sees the ordinary "not found" page.
+With `starter.auth.enabled=false` the annotations are not enforced.
+
+The menu is the application's own; ask `ViewAccess` what belongs in it. With
+Viritin's `MainLayout`:
 
 ```java
-public class TopLayout extends AppLayout implements BeforeEnterObserver {
-    @Inject AuthConfig auth;
+@Inject ViewAccess access;
 
-    @Override public void beforeEnter(BeforeEnterEvent e) {
-        if (!auth.authEnabled()) return;            // off → app unchanged
-        captureIdentity();                          // SecurityIdentity → CurrentUser
-        var user = CurrentUser.get();
-        if (e.getNavigationTarget() == AccountView.class && user.isEmpty()) {
-            LoginView.rerouteToSignIn(e);           // returns here after sign-in
-        } else if (e.getNavigationTarget() == UsersView.class
-                && !user.map(AuthUser::isAdmin).orElse(false)) {
-            e.rerouteTo(HomeView.class);
-        }
-    }
+@Override protected boolean checkAccess(NavigationItem item) {
+    return access.inMenu(item.getNavigationTarget());
 }
 ```
 
-The identity is read from Quarkus's `SecurityIdentity` once, on a real HTTP request,
-and cached in the `VaadinSession` as `CurrentUser`. Navigation therefore keeps working
-over `@Push`, where no request identity exists. The starter's
-[`TopLayout`](../pi-starter/src/main/java/in/virit/iot/TopLayout.java) is a complete,
-working gate that also shapes the menu (`checkAccess`) around the sign-in state.
+Inside a view, `CurrentUser.get()` tells who is there and `hasRole("operator")`
+whether to offer an action. Check again where the action is carried out.
+
+**Views with `@RolesAllowed` that update from a background thread:** Quarkus checks
+the annotation too, on each non-private method of the view class, against the current
+HTTP request. A call from another thread (a sensor reading through `ui.access`), or
+`onDetach` when a session expires, has no request and fails with
+`ContextNotActiveException`. Keep such code in `private` methods or in an inner
+component class, which Quarkus does not intercept.
 
 ## Roles
 
-Each user has a set of role names, which also become the Quarkus `SecurityIdentity`
-roles. Two roles are used today:
+Everyone with an account has the role `user`. An `admin` may open **Users**: the first
+administrator, and those another administrator makes one. List the application's own
+roles to hand them out there as well:
 
-- `admin`: may open **Users**. Given to the first administrator, and to people
-  created in **Users** with the *Administrator* box ticked.
-- `user`: everyone else, including open-registration accounts.
+```properties
+starter.auth.roles=operator,viewer
+```
 
-The roles are fixed when a user is created. Checking them in views is up to the
-application (`CurrentUser.get().map(AuthUser::isAdmin)`, or `roles().contains(…)`).
+Administrators choose the roles when creating a user, and change them later with the
+edit button. A change applies on that person's next navigation; what is in their menu
+follows on the next page load. The only administrator with a passkey can neither give
+up the role nor be deleted.
+
+With open registration nobody becomes an administrator by signing up. To have one,
+enroll the first administrator with open registration off, then turn it on.
 
 ## Classes
 
@@ -114,10 +131,11 @@ application (`CurrentUser.get().map(AuthUser::isAdmin)`, or `roles().contains(�
 | Extension ↔ storage bridge, roles | `FileWebAuthnUserProvider` |
 | Invite-/bootstrap-gated registration endpoints | `PasskeyRoutes` |
 | Browser side of the ceremony | `PasskeyClient` |
+| Who may open which view, and what is in the menu | `ViewAccess` |
 | The signed-in user in the session | `CurrentUser` |
 | Sign-in / first-admin setup, sign-out, invite enrollment | `LoginView`, `LogoutView`, `RegisterView` |
 | Your own account and passkeys | `AccountView` |
-| Manage users, hand out invite links | `UsersView` |
+| Manage users and their roles, hand out invite links | `UsersView` |
 | Removing expired open-registration accounts | `AccountExpiry` |
 
 ## Recovery and tests
@@ -125,6 +143,6 @@ application (`CurrentUser.get().map(AuthUser::isAdmin)`, or `roles().contains(�
 Storage is plain files, so recovery is too. To reset a lost administrator, stop the
 application and delete `<users-dir>/users/`; the next start is back in bootstrap mode.
 
-`UserStore`, the invite lifecycle, account expiry and the impersonation guard are
-covered by unit tests here. The registration endpoint and the full browser ceremony
-(with a virtual authenticator) are covered by the starter's tests.
+`UserStore`, the invite lifecycle and account expiry are covered by unit tests here.
+View access, the registration endpoint, and the open-registration and invitation flows
+in a real browser (with a virtual authenticator) are covered by the starter's tests.

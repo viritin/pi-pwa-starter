@@ -109,6 +109,12 @@
             <version>${vaadin.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- @TestSecurity: browserless view tests as a signed-in user. -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-test-security</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.microsoft.playwright</groupId>
             <artifactId>playwright</artifactId>

@@ -11,6 +11,7 @@ import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.server.auth.AnonymousAllowed;
 import jakarta.inject.Inject;
 
 import java.util.List;
@@ -22,6 +23,7 @@ import java.util.Optional;
  * validated server-side here so the invitee sees who the invitation is for, or a
  * clear message when the link is spent or expired.
  */
+@AnonymousAllowed
 @Route(value = "register", autoLayout = false)
 @PageTitle("Register a passkey")
 public class RegisterView extends StandalonePage implements BeforeEnterObserver {

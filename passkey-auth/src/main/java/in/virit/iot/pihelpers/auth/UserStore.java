@@ -24,7 +24,7 @@ import java.util.stream.Stream;
 /**
  * Users and their passkeys as one JSON file per record under
  * {@code starter.users-dir} (default {@code ~/.pipwa/users}), in the spirit of
- * {@link in.virit.iot.pihelpers.SettingsStore}: no database, just a handful of
+ * pi-helpers' {@code SettingsStore}: no database, just a handful of
  * files a person can read, back up or delete. Everything is cached in memory so
  * reads (which happen on Vert.x's event loop during the WebAuthn ceremony and on
  * every authenticated request) never touch the disk; only writes do.
@@ -94,6 +94,33 @@ public class UserStore {
     }
 
     /**
+     * Changes an existing user's display name and roles, keeping the passkeys.
+     *
+     * @throws IllegalStateException if the user is gone, or it would leave no administrator
+     */
+    public synchronized void updateProfile(String username, String displayName, Set<String> roles) {
+        User user = find(username)
+                .orElseThrow(() -> new IllegalStateException("The user " + username + " no longer exists."));
+        if (!roles.contains(User.ADMIN) && isOnlyAdmin(user)) {
+            throw new IllegalStateException(username + " is the only administrator.");
+        }
+        save(user.withProfile(displayName, roles));
+    }
+
+    /**
+     * True when nobody else could manage users: this is the one administrator with
+     * a passkey. Others who have not registered theirs yet cannot sign in.
+     */
+    public boolean isOnlyAdmin(User user) {
+        return canAdminister(user) && usersByName.values().stream()
+                .noneMatch(other -> !other.username().equals(user.username()) && canAdminister(other));
+    }
+
+    private static boolean canAdminister(User user) {
+        return user.isAdmin() && !user.credentials().isEmpty();
+    }
+
+    /**
      * Claims a username for a new account: creates the user unless the name is
      * taken, as one step, so two people registering the same name at once cannot
      * both end up with a passkey on one account.
@@ -113,7 +140,7 @@ public class UserStore {
     }
 
     public synchronized void addCredential(String username, Credential credential) {
-        User user = usersByName.getOrDefault(username, User.of(username, username, Set.of("user")));
+        User user = usersByName.getOrDefault(username, User.of(username, username, Set.of(User.USER)));
         save(user.withAdded(credential));
     }
 
@@ -127,7 +154,22 @@ public class UserStore {
         });
     }
 
+    /**
+     * Removes the user, their passkeys and any registration links to the account.
+     *
+     * @throws IllegalStateException if this is the only administrator
+     */
     public synchronized void delete(String username) {
+        if (find(username).filter(this::isOnlyAdmin).isPresent()) {
+            throw new IllegalStateException(username + " is the only administrator.");
+        }
+        invitesByToken.values().removeIf(invite -> {
+            boolean theirs = invite.username().equals(username);
+            if (theirs) {
+                deleteFile(inviteFile(invite.token()));
+            }
+            return theirs;
+        });
         User removed = usersByName.remove(username);
         if (removed != null) {
             removed.credentials().forEach(c -> userByCredentialId.remove(c.credentialId()));

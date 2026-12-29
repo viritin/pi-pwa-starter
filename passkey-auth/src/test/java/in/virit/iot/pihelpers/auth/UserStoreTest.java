@@ -13,6 +13,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The file-backed store: persistence fidelity, the invite lifecycle and the bootstrap flag. */
@@ -88,5 +89,44 @@ class UserStoreTest {
         assertTrue(store.find("ada").isEmpty());
         assertTrue(store.findByCredentialId("cred-1").isEmpty());
         assertFalse(store.hasAnyCredential());
+    }
+
+    @Test
+    void rolesCanBeChangedAndSurviveAReload() {
+        store.ensureUser("bob", "Bob", Set.of("user"));
+        store.addCredential("bob", credential("cred-b"));
+        store.updateProfile("bob", "Bobby", Set.of("user", "operator"));
+
+        UserStore reloaded = new UserStore();
+        reloaded.usersDir = store.root().toString();
+        reloaded.load();
+        User bob = reloaded.find("bob").orElseThrow();
+        assertEquals("Bobby", bob.displayName());
+        assertEquals(Set.of("user", "operator"), bob.roles());
+        assertEquals(1, bob.credentials().size(), "passkeys are kept");
+    }
+
+    @Test
+    void theOnlyAdministratorStays() {
+        store.ensureUser("ada", "Ada", Set.of("admin", "user"));
+        store.addCredential("ada", credential("cred-a"));
+        // Invited as an administrator, but without a passkey cannot step in yet
+        store.ensureUser("eve", "Eve", Set.of("admin", "user"));
+
+        assertThrows(IllegalStateException.class, () -> store.updateProfile("ada", "Ada", Set.of("user")));
+        assertThrows(IllegalStateException.class, () -> store.delete("ada"));
+        assertTrue(store.find("ada").orElseThrow().isAdmin());
+
+        store.addCredential("eve", credential("cred-e"));
+        store.updateProfile("ada", "Ada", Set.of("user"));
+        assertFalse(store.find("ada").orElseThrow().isAdmin());
+    }
+
+    @Test
+    void deletingAUserVoidsTheirInvites() {
+        store.ensureUser("bob", "Bob", Set.of("user"));
+        var invite = store.createInvite("bob", "Bob", Set.of("user"), Duration.ofDays(1));
+        store.delete("bob");
+        assertTrue(store.findInvite(invite.token()).isEmpty());
     }
 }

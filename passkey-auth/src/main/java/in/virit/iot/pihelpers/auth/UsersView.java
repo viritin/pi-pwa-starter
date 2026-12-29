@@ -3,7 +3,7 @@ package in.virit.iot.pihelpers.auth;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.card.Card;
-import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
@@ -18,6 +18,7 @@ import com.vaadin.flow.dom.Style;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import org.vaadin.firitin.layouts.HorizontalFloatLayout;
 import org.vaadin.firitin.util.ResizeObserver;
@@ -25,25 +26,28 @@ import org.vaadin.firitin.util.style.LumoProps;
 import org.vaadin.firitin.util.style.VaadinCssProps;
 
 import java.util.List;
-import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Administration of passkey users: who exists, handing out registration links for
- * new people, and removing accounts. Only meaningful with
- * {@code starter.auth.enabled=true}; the application's gate keeps it for admins.
+ * new people, changing their roles, and removing accounts. For administrators,
+ * with {@code starter.auth.enabled=true}.
  */
+@RolesAllowed(User.ADMIN)
 @Route("users")
 @Menu(title = "Users", icon = "vaadin:users", order = 5)
 @PageTitle("Users")
 public class UsersView extends VerticalLayout {
 
     private final UserStore users;
+    private final AuthConfig auth;
     private final String appName;
     private final UserGrid grid = new UserGrid();
 
     @Inject
     public UsersView(UserStore users, AuthConfig auth) {
         this.users = users;
+        this.auth = auth;
         this.appName = auth.appName();
         setSizeFull();
 
@@ -57,7 +61,30 @@ public class UsersView extends VerticalLayout {
     }
 
     /**
-     * The users, one per row with their invite and delete actions. On a narrow
+     * Makes a change if the person at the screen is still an administrator (the
+     * view may have been open since before they lost the role), and shows what the
+     * store says if it refuses.
+     */
+    private boolean change(Runnable change) {
+        boolean stillAdmin = CurrentUser.get().flatMap(me -> users.find(me.username()))
+                .map(User::isAdmin).orElse(false);
+        if (!stillAdmin) {
+            Notification.show("You are no longer an administrator.");
+            return false;
+        }
+        try {
+            change.run();
+            return true;
+        } catch (IllegalStateException refused) {
+            Notification.show(refused.getMessage());
+            return false;
+        } finally {
+            grid.refresh();
+        }
+    }
+
+    /**
+     * The users, one per row with their edit, invite and delete actions. On a narrow
      * screen, a phone, the details fold into a single column, so a row fits
      * without scrolling sideways.
      */
@@ -89,7 +116,7 @@ public class UsersView extends VerticalLayout {
         }
 
         static String roles(User user) {
-            return String.join(", ", user.roles());
+            return user.roles().stream().sorted().collect(Collectors.joining(", "));
         }
 
         static int passkeys(User user) {
@@ -113,21 +140,54 @@ public class UsersView extends VerticalLayout {
             }
         }
 
-        /** Sending the user's registration link, and removing the user. */
+        /** Editing the user, sending their registration link, and removing them. */
         class RowActions extends HorizontalLayout {
             RowActions(User user) {
-                add(new InviteButton(user, users, appName), new DeleteButton(user));
+                add(new EditButton(user), new InviteButton(user, users, appName), new DeleteButton(user));
+            }
+        }
+
+        class EditButton extends Button {
+            EditButton(User user) {
+                super(VaadinIcon.EDIT.create(), e -> new EditUserDialog(user).open());
+                addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+                setAriaLabel("Edit " + user.username());
             }
         }
 
         class DeleteButton extends Button {
             DeleteButton(User user) {
-                super(VaadinIcon.TRASH.create(), e -> {
-                    users.delete(user.username());
-                    refresh();
-                });
+                super(VaadinIcon.TRASH.create(), e -> change(() -> users.delete(user.username())));
                 addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_TERTIARY);
                 setAriaLabel("Delete " + user.username());
+            }
+        }
+    }
+
+    /** Changing an existing user's display name and roles. */
+    class EditUserDialog extends Dialog {
+        private final TextField displayName = new TextField("Display name");
+        private final RolePicker roles = new RolePicker(auth.assignableRoles());
+
+        EditUserDialog(User user) {
+            setHeaderTitle("Edit " + user.username());
+            displayName.setValue(user.displayName() == null ? "" : user.displayName());
+            roles.setRoles(user.roles());
+            if (users.isOnlyAdmin(user)) {
+                roles.lockAdministrator();
+            }
+            add(new ContentColumn(displayName, roles));
+            getFooter().add(new Button("Cancel", e -> close()), new SaveButton(user));
+        }
+
+        class SaveButton extends Button {
+            SaveButton(User user) {
+                super("Save", e -> {
+                    if (change(() -> users.updateProfile(user.username(), displayName.getValue(), roles.getRoles()))) {
+                        close();
+                    }
+                });
+                addThemeVariants(ButtonVariant.LUMO_PRIMARY);
             }
         }
     }
@@ -152,7 +212,7 @@ public class UsersView extends VerticalLayout {
             username.setPattern("[a-zA-Z0-9._-]+");
             username.setRequired(true);
             var displayName = new TextField("Display name");
-            var admin = new Checkbox("Administrator");
+            var roles = new RolePicker(auth.assignableRoles());
 
             var create = new Button("Create user & invite link", e -> {
                 String name = username.getValue() == null ? "" : username.getValue().trim();
@@ -164,19 +224,19 @@ public class UsersView extends VerticalLayout {
                     Notification.show("A user named " + name + " already exists.");
                     return;
                 }
-                Set<String> roles = admin.getValue() ? Set.of("admin", "user") : Set.of("user");
-                users.ensureUser(name, displayName.getValue(), roles);
+                if (!change(() -> users.ensureUser(name, displayName.getValue(), roles.getRoles()))) {
+                    return;
+                }
                 username.clear();
                 // A required field just emptied for the next person is not an error yet
                 username.setInvalid(false);
                 displayName.clear();
-                admin.clear();
-                grid.refresh();
+                roles.clear();
                 InviteButton.offer(users.find(name).orElseThrow(), users, InviteButton.DEFAULT_VALIDITY, appName);
             });
             create.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
-            add(new HorizontalFloatLayout(username, displayName, admin, create));
+            add(new HorizontalFloatLayout(username, displayName, roles, create));
         }
     }
 }

@@ -63,6 +63,7 @@ public class AccountExpiry {
             Instant now = Instant.now();
             users.all().stream()
                     .filter(user -> expiresAt(user).map(now::isAfter).orElse(false))
+                    .filter(user -> !users.isOnlyAdmin(user))
                     .forEach(user -> {
                         LOG.infof("Removing expired account %s", user.username());
                         users.delete(user.username());

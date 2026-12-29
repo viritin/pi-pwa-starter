@@ -78,7 +78,7 @@ class PasskeyLoginIT {
         }
     }
 
-    private static void addVirtualAuthenticator(BrowserContext context, Page page) {
+    static void addVirtualAuthenticator(BrowserContext context, Page page) {
         CDPSession cdp = context.newCDPSession(page);
         cdp.send("WebAuthn.enable");
         JsonObject options = new JsonObject();

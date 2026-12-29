@@ -122,14 +122,17 @@ public class PasskeyRoutes {
         if (token != null && !token.isBlank()) {
             InviteToken invite = users.findInvite(token).filter(InviteToken::valid)
                     .orElseThrow(() -> new IllegalArgumentException("This registration link is invalid or has expired."));
-            return new Target(invite.username(), invite.displayName(), invite.roles(), token, false);
+            // The account as it is now: its roles may have changed since the link was made
+            return users.find(invite.username())
+                    .map(user -> new Target(user.username(), user.displayName(), user.roles(), token, false))
+                    .orElseThrow(() -> new IllegalArgumentException("The account for this registration link no longer exists."));
         }
         if (auth.bootstrapMode()) {
             String username = require(ctx.queryParams().get("username"), "A username is required.");
             String displayName = displayName(ctx, username.trim());
             return new Target(username.trim(),
                     displayName == null || displayName.isBlank() ? username.trim() : displayName.trim(),
-                    Set.of("admin", "user"), null, false);
+                    Set.of(User.ADMIN, User.USER), null, false);
         }
         if (auth.openRegistration()) {
             String username = require(ctx.queryParams().get("username"), "A username is required.").trim();
@@ -141,7 +144,7 @@ public class PasskeyRoutes {
             // A stranger's display name is shown back to them only; still, keep it short
             String shown = displayName == null || displayName.isBlank() ? username : displayName.trim();
             return new Target(username, shown.length() > 64 ? shown.substring(0, 64) : shown,
-                    Set.of("user"), null, true);
+                    Set.of(User.USER), null, true);
         }
         throw new IllegalArgumentException("Registration is only possible through an invitation link.");
     }

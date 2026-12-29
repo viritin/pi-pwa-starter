@@ -5,7 +5,9 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * The single switch for the optional passkey login. With
@@ -32,6 +34,14 @@ public class AuthConfig {
     @ConfigProperty(name = "starter.auth.account-retention")
     Optional<Duration> accountRetention;
 
+    /** Who may open a view without an access annotation, see {@link ViewAccess}. */
+    @ConfigProperty(name = "starter.auth.default-access", defaultValue = "signed-in")
+    ViewAccess.DefaultAccess defaultAccess;
+
+    /** The application's own roles, offered in the Users view next to administrator. */
+    @ConfigProperty(name = "starter.auth.roles")
+    Optional<List<String>> roles;
+
     /** The application's name, used in invite share texts. */
     @ConfigProperty(name = "starter.app.name", defaultValue = "Pi App")
     String appName;
@@ -46,6 +56,17 @@ public class AuthConfig {
     /** True when anyone may create an account for themselves on the sign-in page. */
     public boolean openRegistration() {
         return enabled && openRegistration;
+    }
+
+    public ViewAccess.DefaultAccess defaultAccess() {
+        return defaultAccess;
+    }
+
+    /** The roles an administrator can hand out: administrator first, then the application's own. */
+    public List<String> assignableRoles() {
+        return Stream.concat(Stream.of(User.ADMIN), roles.orElseGet(List::of).stream().map(String::trim))
+                .filter(role -> !role.isEmpty() && !role.equals(User.USER))
+                .distinct().toList();
     }
 
     public String appName() {

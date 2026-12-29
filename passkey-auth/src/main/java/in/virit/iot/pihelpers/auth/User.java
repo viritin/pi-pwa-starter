@@ -12,6 +12,11 @@ import java.util.Set;
  */
 public record User(String username, String displayName, Set<String> roles, List<Credential> credentials) {
 
+    /** May manage users. */
+    public static final String ADMIN = "admin";
+    /** Everyone with an account. */
+    public static final String USER = "user";
+
     public User {
         roles = roles == null ? Set.of() : Set.copyOf(roles);
         credentials = credentials == null ? List.of() : List.copyOf(credentials);
@@ -22,7 +27,7 @@ public record User(String username, String displayName, Set<String> roles, List<
     }
 
     public boolean isAdmin() {
-        return roles.contains("admin");
+        return roles.contains(ADMIN);
     }
 
     public User withAdded(Credential credential) {

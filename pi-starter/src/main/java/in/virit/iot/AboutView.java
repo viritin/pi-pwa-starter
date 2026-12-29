@@ -13,11 +13,13 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.server.auth.AnonymousAllowed;
 import com.vaadin.flow.router.RouteAlias;
 import com.vaadin.flow.component.card.Card;
 import com.vaadin.flow.component.Component;
 import org.vaadin.firitin.util.style.VaadinCssProps;
 
+@AnonymousAllowed
 @Route("")
 @RouteAlias("about")
 @Menu(title = "About", icon = "vaadin:info-circle", order = 1)

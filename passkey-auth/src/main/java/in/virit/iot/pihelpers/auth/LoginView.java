@@ -15,6 +15,7 @@ import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.server.auth.AnonymousAllowed;
 import jakarta.inject.Inject;
 import org.vaadin.firitin.util.style.LumoProps;
 
@@ -28,6 +29,7 @@ import java.util.regex.Pattern;
  * screen for enrolling the first administrator, and with open registration it
  * offers creating an account next to signing in.
  */
+@AnonymousAllowed
 @Route(value = "login", autoLayout = false)
 @Menu(title = "Sign in", icon = "vaadin:sign-in", order = 90)
 @PageTitle("Sign in")
@@ -57,7 +59,7 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
     }
 
     /**
-     * For an application's gate: sends a visitor who needs to sign in to this page,
+     * Sends a visitor who needs to sign in to this page,
      * and back to the view they asked for once signed in.
      */
     public static void rerouteToSignIn(BeforeEnterEvent event) {
