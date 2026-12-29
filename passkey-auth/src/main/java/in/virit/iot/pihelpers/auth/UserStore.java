@@ -1,12 +1,13 @@
 package in.virit.iot.pihelpers.auth;
 
-import in.virit.iot.pihelpers.Json;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -32,6 +33,11 @@ import java.util.stream.Stream;
 public class UserStore {
 
     private static final Logger LOG = Logger.getLogger(UserStore.class);
+
+    /** Jackson 3, which Vaadin already brings; instants as ISO-8601 strings in the files. */
+    private static final JsonMapper MAPPER = JsonMapper.builder()
+            .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .build();
 
     @ConfigProperty(name = "starter.users-dir", defaultValue = "${user.home}/.pipwa/users")
     String usersDir;
@@ -202,7 +208,7 @@ public class UserStore {
             return files.filter(p -> p.getFileName().toString().endsWith(".json"))
                     .flatMap(p -> {
                         try {
-                            return Stream.of(Json.read(Files.readString(p), type));
+                            return Stream.of(MAPPER.readValue(Files.readString(p), type));
                         } catch (IOException | RuntimeException e) {
                             LOG.warnf(e, "Skipping unreadable %s", p);
                             return Stream.empty();
@@ -216,7 +222,7 @@ public class UserStore {
     private void write(Path file, Object value) {
         try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, Json.MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(value));
+            Files.writeString(file, MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(value));
         } catch (IOException e) {
             throw new IllegalStateException("Could not write " + file + ": " + e.getMessage(), e);
         }

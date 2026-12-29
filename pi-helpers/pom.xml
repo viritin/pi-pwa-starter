@@ -64,11 +64,12 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-arc</artifactId>
         </dependency>
-        <!-- Optional passwordless login with passkeys; the auth package builds on it.
+        <!-- Optional passwordless login with passkeys, brought along for the application.
              Dormant in a consuming app until starter.auth.enabled=true. -->
         <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-security-webauthn</artifactId>
+            <groupId>in.virit.iot</groupId>
+            <artifactId>passkey-auth</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <!-- Optional: only the GPIO and I2C helpers need Pi4J. Applications that use
              them add the same two artifacts; the other panels work without Pi4J. -->

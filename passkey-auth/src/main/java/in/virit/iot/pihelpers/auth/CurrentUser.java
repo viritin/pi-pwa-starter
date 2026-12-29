@@ -9,7 +9,7 @@ import java.util.Set;
 /**
  * The signed-in user for the current browser session, cached in the
  * {@link VaadinSession}. It is captured once, on a real HTTP request, by
- * {@link AuthGate}; keeping it in the session means the navigation gate works the
+ * the application's navigation gate; keeping it in the session means the gate works the
  * same over the websocket that {@code @Push} uses, where the request-scoped
  * Quarkus identity is not available.
  */

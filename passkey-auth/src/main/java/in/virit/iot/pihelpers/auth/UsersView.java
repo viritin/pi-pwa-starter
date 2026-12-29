@@ -18,7 +18,6 @@ import com.vaadin.flow.dom.Style;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-import in.virit.iot.pihelpers.AppInfo;
 import jakarta.inject.Inject;
 import org.vaadin.firitin.layouts.HorizontalFloatLayout;
 import org.vaadin.firitin.util.ResizeObserver;
@@ -43,9 +42,9 @@ public class UsersView extends VerticalLayout {
     private final UserGrid grid = new UserGrid();
 
     @Inject
-    public UsersView(UserStore users, AuthConfig auth, AppInfo appInfo) {
+    public UsersView(UserStore users, AuthConfig auth) {
         this.users = users;
-        this.appName = appInfo.name();
+        this.appName = auth.appName();
         setSizeFull();
 
         add(new H1("Users"));

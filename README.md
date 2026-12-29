@@ -67,12 +67,12 @@ the JVM the native access Pi4J needs. Some features may still need extra
 configuration on the Pi and a reboot, for example turning on I²C or 1-Wire; the
 setup hints folded into the app's screens show what to run. Afterwards a plain
 `Deploy` pushes updates. Until pi-helpers is on Maven Central, run
-`./mvnw -pl pi-helpers install` at the repository root once first. More in
+`./mvnw -pl pi-helpers -am install` at the repository root once first. More in
 [the example README](pi-starter/README.md#deploy-with-boot2vm).
 
 The root POM only aggregates the projects. Build everything with
 `./mvnw verify`, or install just the reusable library with
-`./mvnw -pl pi-helpers install`. The example has its own POM and wrapper and
+`./mvnw -pl pi-helpers -am install`. The example has its own POM and wrapper and
 resolves `pi-helpers` as a normal versioned dependency, so it can be opened and
 run on its own after that library version is available locally or from Maven
 Central.

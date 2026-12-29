@@ -10,7 +10,7 @@ from Maven Central:
 
 ```sh
 cd ..
-./mvnw -pl pi-helpers install
+./mvnw -pl pi-helpers -am install
 cd pi-starter
 ```
 
@@ -53,7 +53,7 @@ The Quarkus Vaadin extension builds the frontend as part of packaging.
 [boot2vm](https://github.com/mstahv/boot2vm) is a convenient way to deploy this
 Quarkus app to a Debian-based VM or Raspberry Pi OS. It uses SSH/rsync, systemd
 and Caddy as the reverse proxy, and installs the JDK on the target.
-Install the helper module first with `./mvnw -pl pi-helpers install` at the
+Install the helper module first with `./mvnw -pl pi-helpers -am install` at the
 repository root. Install the boot2vm command once per machine, then run it from
 `pi-starter`:
 

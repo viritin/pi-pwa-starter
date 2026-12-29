@@ -32,6 +32,10 @@ public class AuthConfig {
     @ConfigProperty(name = "starter.auth.account-retention")
     Optional<Duration> accountRetention;
 
+    /** The application's name, used in invite share texts. */
+    @ConfigProperty(name = "starter.app.name", defaultValue = "Pi App")
+    String appName;
+
     @Inject
     UserStore users;
 
@@ -42,6 +46,10 @@ public class AuthConfig {
     /** True when anyone may create an account for themselves on the sign-in page. */
     public boolean openRegistration() {
         return enabled && openRegistration;
+    }
+
+    public String appName() {
+        return appName;
     }
 
     public int maxUsers() {
