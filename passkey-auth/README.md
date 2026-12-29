@@ -58,10 +58,13 @@ Two small complete applications to copy from:
 [demo-spring-boot](demo-spring-boot) and [demo-quarkus](demo-quarkus).
 
 ```sh
-./mvnw -f passkey-auth/pom.xml install -DskipTests
+./mvnw -f passkey-auth/pom.xml install -DskipTests -DskipITs
 java -jar passkey-auth/demo-spring-boot/target/passkey-auth-demo-spring-boot-0.1.0-SNAPSHOT.jar
 java -jar passkey-auth/demo-quarkus/target/quarkus-app/quarkus-run.jar
 ```
+
+Or in development mode, in the demo's folder, `../../mvnw spring-boot:run` or
+`../../mvnw quarkus:dev`.
 
 ## Taking it to production
 
