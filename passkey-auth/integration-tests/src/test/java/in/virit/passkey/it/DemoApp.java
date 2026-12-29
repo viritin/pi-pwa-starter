@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /** One of the packaged demos, running in a process of its own. */
 class DemoApp implements AutoCloseable {
@@ -31,6 +32,7 @@ class DemoApp implements AutoCloseable {
 
     final URI address;
     private final Process process;
+    private final Path log;
 
     DemoApp(Platform platform, Path usersDir, String... properties) throws Exception {
         int port = freePort();
@@ -42,7 +44,7 @@ class DemoApp implements AutoCloseable {
             command.add("-D" + property);
         }
         command.addAll(List.of("-jar", platform.jar.toString()));
-        Path log = Path.of("target", platform + "-" + port + ".log");
+        log = Path.of("target", platform + "-" + port + ".log");
         Files.createDirectories(log.getParent());
         process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         waitUntilUp(log);
@@ -50,6 +52,19 @@ class DemoApp implements AutoCloseable {
 
     URI at(String path) {
         return address.resolve(path);
+    }
+
+    /** The link for registering the first administrator, as someone reading the log finds it. */
+    String setupLink() throws Exception {
+        Instant deadline = Instant.now().plus(Duration.ofSeconds(10));
+        while (Instant.now().isBefore(deadline)) {
+            var link = Pattern.compile("http\\S+/login\\?setup=\\S+").matcher(Files.readString(log));
+            if (link.find()) {
+                return link.group();
+            }
+            Thread.sleep(100);
+        }
+        throw new IllegalStateException("No setup link in " + log.toAbsolutePath());
     }
 
     private void waitUntilUp(Path log) throws Exception {

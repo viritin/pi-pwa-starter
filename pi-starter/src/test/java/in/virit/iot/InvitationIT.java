@@ -38,6 +38,7 @@ class InvitationIT {
              Browser browser = playwright.chromium().launch()) {
             Page admin = newDevice(browser);
             admin.navigate(url("login"));
+            admin.locator("#first-admin-setup-code input").fill("TEST-CODE");
             admin.locator("#first-admin-username input").fill("ada");
             admin.locator("#first-admin-create").click();
             assertThat(link(admin, "Sign out")).isVisible();
@@ -114,6 +115,7 @@ class InvitationIT {
         public Map<String, String> getConfigOverrides() {
             return Map.of(
                     "starter.auth.enabled", "true",
+                    "starter.auth.setup-code", "TEST-CODE",
                     "starter.auth.open-registration", "false",
                     "starter.auth.roles", "operator,viewer",
                     "starter.demo.intro", "false",

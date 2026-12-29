@@ -70,7 +70,8 @@ public class PasskeyRoutes {
 
     private static Registration.Request request(RoutingContext ctx) {
         return new Registration.Request(ctx.pathParam("token"),
-                ctx.queryParams().get("username"), ctx.queryParams().get("displayName"));
+                ctx.queryParams().get("username"), ctx.queryParams().get("displayName"),
+                ctx.request().getHeader(Registration.SETUP_CODE_HEADER));
     }
 
     private static Credential credential(WebAuthnCredentialRecord verified, JsonObject body) {

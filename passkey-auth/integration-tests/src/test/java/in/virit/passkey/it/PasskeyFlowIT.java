@@ -55,6 +55,10 @@ class PasskeyFlowIT {
             ada.navigate(app.at("members").toString());
             ada.locator("#first-admin-username input").fill("ada");
             ada.locator("#first-admin-create").click();
+            assertThat(ada.getByText("Not the setup code.")).isVisible();
+            assertEquals(400, status(ada, "/passkey/register-options?username=ada"));
+            ada.locator("#first-admin-setup-code input").fill(app.setupLink().replaceFirst(".*=", ""));
+            ada.locator("#first-admin-create").click();
             assertHeading(ada, "Members only");
             assertMenu(ada, "Guestbook", "Members", "Users", "My account", "Sign out");
             assertEquals(200, status(ada, "/api/messages/count"));
@@ -172,8 +176,8 @@ class PasskeyFlowIT {
         }
     }
 
-    private static void registerFirstAdministrator(Page page, DemoApp app) {
-        page.navigate(app.at("login").toString());
+    private static void registerFirstAdministrator(Page page, DemoApp app) throws Exception {
+        page.navigate(app.setupLink());
         page.locator("#first-admin-username input").fill("ada");
         page.locator("#first-admin-create").click();
         assertMenu(page, "Guestbook", "Members", "Users", "My account", "Sign out");

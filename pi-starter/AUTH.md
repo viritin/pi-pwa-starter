@@ -11,8 +11,8 @@ Turn it on:
 starter.auth.enabled=true
 ```
 
-Then open the app and use **Sign in** in the menu; with no passkey yet it enrolls
-the first administrator, who can then add users from **Users**. Passkeys need HTTPS
+Then start the app and open the link in its log. It enrolls the first administrator,
+who can then add users from **Users**. Passkeys need HTTPS
 or `localhost` (see [HTTPS.md](HTTPS.md)).
 
 What is app-specific here: `application.properties` carries the configuration, with

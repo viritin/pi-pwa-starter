@@ -31,8 +31,9 @@ class PasskeyRegistrationTest {
 
     @Test
     void bootstrapReturnsARegistrationChallenge() throws Exception {
-        HttpResponse<String> response = get(root.resolve(
-                Registration.OPTIONS_PATH + "?username=admin&displayName=Admin"));
+        URI uri = root.resolve(Registration.OPTIONS_PATH + "?username=admin&displayName=Admin");
+        assertEquals(400, get(uri).statusCode(), "without the setup code");
+        HttpResponse<String> response = get(uri, Registration.SETUP_CODE_HEADER, "TEST-CODE");
         assertEquals(200, response.statusCode());
         assertTrue(response.body().contains("challenge"), () -> "expected a challenge, got: " + response.body());
         assertTrue(response.headers().firstValue("set-cookie").isPresent(), "challenge cookie must be set");
@@ -46,10 +47,15 @@ class PasskeyRegistrationTest {
         assertEquals(400, response.statusCode());
     }
 
-    private static HttpResponse<String> get(URI uri) throws Exception {
+    private static HttpResponse<String> get(URI uri, String... headers) throws Exception {
         try (HttpClient client = HttpClient.newHttpClient()) {
-            return client.send(HttpRequest.newBuilder(uri).GET().build(), HttpResponse.BodyHandlers.ofString());
+            return client.send(request(uri, headers), HttpResponse.BodyHandlers.ofString());
         }
+    }
+
+    private static HttpRequest request(URI uri, String... headers) {
+        var request = HttpRequest.newBuilder(uri);
+        return (headers.length == 0 ? request : request.headers(headers)).build();
     }
 
     public static class BootstrapProfile implements QuarkusTestProfile {
@@ -57,6 +63,7 @@ class PasskeyRegistrationTest {
         public Map<String, String> getConfigOverrides() {
             return Map.of(
                     "starter.auth.enabled", "true",
+                    "starter.auth.setup-code", "TEST-CODE",
                     "starter.users-dir", "target/test-users-bootstrap");
         }
     }

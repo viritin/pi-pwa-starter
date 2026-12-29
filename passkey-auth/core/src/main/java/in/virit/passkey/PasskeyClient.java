@@ -36,9 +36,9 @@ final class PasskeyClient {
                 }
                 return response;
             };
-            const post = (path, credential, response) => send(path, {
+            const post = (path, credential, response, headers) => send(path, {
                 method: 'POST',
-                headers: {'Content-Type': 'application/json'},
+                headers: {'Content-Type': 'application/json', ...headers},
                 body: JSON.stringify({
                     id: credential.id, rawId: text(credential.rawId), type: credential.type,
                     response, clientExtensionResults: {}
@@ -68,11 +68,12 @@ final class PasskeyClient {
 
     /** Creates a passkey and registers it through the endpoints guarded by {@link Registration}. */
     static CompletableFuture<Boolean> register(String optionsPath, String registerPath,
-                                               String username, String displayName) {
+                                               String username, String displayName, String setupCode) {
         return computeBoolean(HELPERS + """
                 try {
+                    const headers = $4 ? {[$5]: $4} : {};
                     const who = new URLSearchParams({username: $2, displayName: $3 || ''});
-                    const options = await (await send($0 + '?' + who, {method: 'GET'})).json();
+                    const options = await (await send($0 + '?' + who, {method: 'GET', headers})).json();
                     options.challenge = bytes(options.challenge);
                     options.user.id = bytes(options.user.id);
                     options.excludeCredentials = descriptors(options.excludeCredentials);
@@ -80,10 +81,11 @@ final class PasskeyClient {
                     await post($1 + '?' + new URLSearchParams({username: $2}), credential, {
                         clientDataJSON: text(credential.response.clientDataJSON),
                         attestationObject: text(credential.response.attestationObject)
-                    });
+                    }, headers);
                     return true;
                 } catch (e) { console.warn('passkey registration failed', e); return false; }
-                """, optionsPath, registerPath, username, displayName);
+                """, optionsPath, registerPath, username, displayName,
+                setupCode, Registration.SETUP_CODE_HEADER);
     }
 
     /**

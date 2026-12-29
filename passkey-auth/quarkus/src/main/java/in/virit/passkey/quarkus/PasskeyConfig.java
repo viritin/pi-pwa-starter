@@ -42,8 +42,18 @@ class PasskeyConfig {
     @ConfigProperty(name = "passkey.users-dir", defaultValue = "passkey-users")
     Path usersDir;
 
+    @ConfigProperty(name = "passkey.setup-code")
+    Optional<String> setupCode;
+
+    @ConfigProperty(name = "quarkus.webauthn.origins")
+    Optional<List<String>> origins;
+
+    @ConfigProperty(name = "quarkus.http.port", defaultValue = "8080")
+    int port;
+
     PasskeySettings settings() {
         return new PasskeySettings(enabled, openRegistration, maxUsers, accountRetention, defaultAccess,
-                roles.orElseGet(List::of), appName, usersDir);
+                roles.orElseGet(List::of), appName, usersDir,
+                origins.map(List::getFirst).orElse("http://localhost:" + port), setupCode);
     }
 }

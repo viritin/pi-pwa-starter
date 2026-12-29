@@ -20,8 +20,10 @@ import in.virit.passkey.ViewAccess;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.config.Customizer;
@@ -69,6 +71,11 @@ public class PasskeyAutoConfiguration {
     @Bean(initMethod = "start", destroyMethod = "close")
     AccountExpiry passkeyAccountExpiry(AuthConfig auth, UserStore users) {
         return new AccountExpiry(auth, users);
+    }
+
+    @Bean
+    ApplicationListener<ApplicationReadyEvent> passkeySetupAnnouncement(AuthConfig auth) {
+        return ready -> auth.announceSetup();
     }
 
     @Bean

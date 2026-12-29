@@ -23,7 +23,8 @@ class AccountExpiryTest {
         var users = new UserStore(dir, deleted -> {
         });
         var settings = new PasskeySettings(true, true, 500, Optional.of(Duration.ofDays(7)),
-                ViewAccess.DefaultAccess.SIGNED_IN, List.of(), "Test", dir);
+                ViewAccess.DefaultAccess.SIGNED_IN, List.of(), "Test", dir,
+                "http://localhost", Optional.empty());
         var expiry = new AccountExpiry(new AuthConfig(settings, users), users);
 
         users.createIfAbsent("old", "Old", Set.of("user"));

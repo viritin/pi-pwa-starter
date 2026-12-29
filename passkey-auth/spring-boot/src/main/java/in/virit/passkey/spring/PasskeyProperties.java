@@ -26,10 +26,11 @@ public record PasskeyProperties(
         @DefaultValue List<String> roles,
         @DefaultValue("Vaadin application") String appName,
         @DefaultValue("passkey-users") Path usersDir,
-        @DefaultValue("http://localhost:${server.port:8080}") String origin) {
+        @DefaultValue("http://localhost:${server.port:8080}") String origin,
+        String setupCode) {
 
     PasskeySettings settings() {
         return new PasskeySettings(enabled, openRegistration, maxUsers, Optional.ofNullable(accountRetention),
-                defaultAccess, roles, appName, usersDir);
+                defaultAccess, roles, appName, usersDir, origin, Optional.ofNullable(setupCode));
     }
 }

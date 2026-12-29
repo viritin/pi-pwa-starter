@@ -9,7 +9,8 @@ import java.util.regex.Pattern;
 
 /**
  * Who may register a passkey, and for which account: someone with a valid
- * invitation, once the first administrator in {@link AuthConfig#bootstrapMode()},
+ * invitation, once the first administrator in {@link AuthConfig#bootstrapMode()}
+ * with the {@link SetupCode},
  * or anyone claiming a free username under {@link AuthConfig#openRegistration()}.
  * <p>
  * The platform's registration endpoints ask {@link #begin} before they give the
@@ -23,6 +24,9 @@ public class Registration {
     public static final String OPTIONS_PATH = "/passkey/register-options";
     /** Takes a POST of the created credential; an invitation's token follows as a path segment. */
     public static final String REGISTER_PATH = "/passkey/register";
+
+    /** The request header that carries the {@link SetupCode} to both. */
+    public static final String SETUP_CODE_HEADER = "Passkey-Setup-Code";
 
     /** What a username may be: usable as a file name, and not too long. */
     public static final Pattern USERNAME = Pattern.compile("[a-zA-Z0-9._-]{1,32}");
@@ -48,7 +52,7 @@ public class Registration {
     }
 
     /** What the browser asks for; anything but the token may be missing or made up. */
-    public record Request(String token, String username, String displayName) {
+    public record Request(String token, String username, String displayName, String setupCode) {
     }
 
     /** The account a passkey may be registered for. */
@@ -109,6 +113,7 @@ public class Registration {
         }
         String username = request.username() == null ? "" : request.username().trim();
         if (auth.bootstrapMode()) {
+            requireNoProblem(setupCodeProblem(request.setupCode()));
             requireNoProblem(nameProblem(username));
             return new Target(username, displayName(request, username), Set.of(User.ADMIN, User.USER), false);
         }
@@ -123,6 +128,11 @@ public class Registration {
         if (problem != null) {
             throw new RefusedException(problem);
         }
+    }
+
+    /** Why this setup code does not do, or null if it does; the setup form asks first, here it is enforced. */
+    String setupCodeProblem(String code) {
+        return auth.setupCode().matches(code) ? null : "Not the setup code. It is in the log of the server.";
     }
 
     private static String nameProblem(String username) {

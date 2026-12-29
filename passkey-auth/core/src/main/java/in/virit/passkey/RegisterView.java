@@ -61,7 +61,7 @@ public class RegisterView extends StandalonePage implements BeforeEnterObserver 
                 super("Create my passkey", e -> PasskeyClient.register(
                                 Registration.OPTIONS_PATH + "/" + token,
                                 Registration.REGISTER_PATH + "/" + token,
-                                invite.username(), invite.displayName())
+                                invite.username(), invite.displayName(), null)
                         .whenComplete((ok, err) -> {
                             UI ui = UI.getCurrent();
                             ui.access(() -> {

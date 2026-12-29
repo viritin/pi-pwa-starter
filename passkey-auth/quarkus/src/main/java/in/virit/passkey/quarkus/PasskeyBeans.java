@@ -55,8 +55,9 @@ public class PasskeyBeans {
         expiry.close();
     }
 
-    void start(@Observes StartupEvent event, AccountExpiry expiry) {
+    void start(@Observes StartupEvent event, AccountExpiry expiry, AuthConfig auth) {
         expiry.start();
+        auth.announceSetup();
     }
 
     void guardViews(@Observes ServiceInitEvent event, ViewAccess access) {

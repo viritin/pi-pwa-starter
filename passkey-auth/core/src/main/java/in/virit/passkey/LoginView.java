@@ -8,6 +8,7 @@ import com.vaadin.flow.component.card.Card;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.textfield.Autocomplete;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
@@ -40,9 +41,14 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
     /** The query parameter naming the view to return to, set by {@link #rerouteToSignIn}. */
     private static final String CONTINUE = "continue";
 
+    /** Shown while there is no administrator, otherwise null. */
+    private SignUpCard firstAdmin;
+
     public LoginView(AuthConfig auth, Registration registration, PasskeyPlatform platform) {
         if (auth.bootstrapMode()) {
-            add(SignUpCard.firstAdmin());
+            auth.announceSetup();
+            firstAdmin = SignUpCard.firstAdmin(registration);
+            add(firstAdmin);
         } else if (auth.openRegistration()) {
             add(new SignInCard(platform), SignUpCard.open(registration));
         } else {
@@ -72,6 +78,10 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
      */
     @Override
     public void beforeEnter(BeforeEnterEvent event) {
+        if (firstAdmin != null) {
+            event.getLocation().getQueryParameters().getSingleParameter(SetupCode.PARAMETER)
+                    .ifPresent(firstAdmin.setupCode::setValue);
+        }
         String target = event.getLocation().getQueryParameters().getSingleParameter(CONTINUE)
                 .orElseGet(() -> event.getUI().getInternals().getActiveViewLocation().getPath());
         if (target.equals("login") || target.equals("logout") || target.equals("register")
@@ -139,15 +149,17 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
         private final UsernameField username;
         /** Only the first administrator is asked for one; an open account goes by its username. */
         private final TextField displayName;
+        private final SetupCodeField setupCode = new SetupCodeField();
         private final Function<String, String> problem;
+        private final Function<String, String> setupCodeProblem;
         private final String failureMessage;
 
-        static SignUpCard firstAdmin() {
+        static SignUpCard firstAdmin(Registration registration) {
             return new SignUpCard("Set up sign-in",
-                    "Authentication is on but no one is registered yet. "
-                            + "Create the first administrator by enrolling a passkey.",
+                    "No one is registered yet. Create the first administrator with a passkey "
+                            + "and the setup code from the log of the server.",
                     "Administrator username", "Create administrator passkey", "first-admin", true,
-                    name -> null, "Could not create the administrator passkey.");
+                    name -> null, registration::setupCodeProblem, "Could not create the administrator passkey.");
         }
 
         static SignUpCard open(Registration registration) {
@@ -155,22 +167,25 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
                     "Create an account with a passkey: pick a username, and your device "
                             + "keeps the key. No password, no email.",
                     "Username", "Create account", "sign-up", false,
-                    registration::openRegistrationProblem, "Could not create the account.");
+                    registration::openRegistrationProblem, code -> null, "Could not create the account.");
         }
 
         private SignUpCard(String title, String intro, String usernameLabel, String createText, String idPrefix,
-                           boolean firstAdmin, Function<String, String> problem, String failureMessage) {
+                           boolean firstAdmin, Function<String, String> problem,
+                           Function<String, String> setupCodeProblem, String failureMessage) {
             this.problem = problem;
+            this.setupCodeProblem = setupCodeProblem;
             this.failureMessage = failureMessage;
             username = new UsernameField(usernameLabel, idPrefix + "-username");
             displayName = new DisplayNameField();
             displayName.setVisible(firstAdmin);
+            setupCode.setVisible(firstAdmin);
             setCardWidth(this);
             // Under open registration the sign-in card above already says passkeys need HTTPS
             var hint = new SecureContextHint();
             hint.setVisible(firstAdmin);
             add(new ContentColumn(new H1(title), new Paragraph(intro),
-                    username, displayName, new CreateButton(createText, idPrefix + "-create"), hint));
+                    setupCode, username, displayName, new CreateButton(createText, idPrefix + "-create"), hint));
         }
 
         private void create() {
@@ -186,8 +201,26 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
                 username.setInvalid(true);
                 return;
             }
-            PasskeyClient.register(Registration.OPTIONS_PATH, Registration.REGISTER_PATH, user, displayName.getValue())
+            String codeProblem = setupCodeProblem.apply(setupCode.getValue());
+            if (codeProblem != null) {
+                setupCode.setErrorMessage(codeProblem);
+                setupCode.setInvalid(true);
+                return;
+            }
+            setupCode.setInvalid(false);
+            PasskeyClient.register(Registration.OPTIONS_PATH, Registration.REGISTER_PATH, user, displayName.getValue(),
+                            setupCode.getValue())
                     .whenComplete((ok, err) -> afterCeremony(Boolean.TRUE.equals(ok), failureMessage));
+        }
+
+        static class SetupCodeField extends TextField {
+            SetupCodeField() {
+                super("Setup code");
+                setId("first-admin-setup-code");
+                setAutocomplete(Autocomplete.OFF);
+                setRequired(true);
+                setWidthFull();
+            }
         }
 
         static class DisplayNameField extends TextField {

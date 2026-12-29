@@ -16,8 +16,11 @@ import java.util.Optional;
  * @param roles            the application's own roles, offered in the Users view next to administrator
  * @param appName          the application's name, used in invitations
  * @param usersDir         where users, passkeys and invitations are stored
+ * @param origin           the application's public address, for telling where to register
+ * @param setupCode        what the first administrator is asked for; empty for a new one in the log at each start
  */
 public record PasskeySettings(boolean enabled, boolean openRegistration, int maxUsers,
                               Optional<Duration> accountRetention, ViewAccess.DefaultAccess defaultAccess,
-                              List<String> roles, String appName, Path usersDir) {
+                              List<String> roles, String appName, Path usersDir,
+                              String origin, Optional<String> setupCode) {
 }

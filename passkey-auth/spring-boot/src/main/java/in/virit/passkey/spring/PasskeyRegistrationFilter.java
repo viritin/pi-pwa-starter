@@ -125,6 +125,7 @@ class PasskeyRegistrationFilter extends OncePerRequestFilter {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         String base = path.startsWith(Registration.OPTIONS_PATH) ? Registration.OPTIONS_PATH : Registration.REGISTER_PATH;
         String token = path.length() > base.length() + 1 ? path.substring(base.length() + 1) : null;
-        return new Registration.Request(token, request.getParameter("username"), request.getParameter("displayName"));
+        return new Registration.Request(token, request.getParameter("username"), request.getParameter("displayName"),
+                request.getHeader(Registration.SETUP_CODE_HEADER));
     }
 }

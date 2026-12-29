@@ -42,11 +42,23 @@ class RegistrationTest {
     }
 
     @Test
+    void theFirstAdministratorNeedsTheSetupCode() {
+        var registration = registration(true, false);
+        for (String wrong : new String[]{null, "", "ABCD-1235"}) {
+            var request = new Registration.Request(null, "eve", null, wrong);
+            assertThrows(Registration.RefusedException.class, () -> registration.begin(request));
+            assertThrows(Registration.RefusedException.class, () -> registration.complete(request, credential("e")));
+        }
+        // As typed by hand
+        assertEquals("ada", registration.begin(new Registration.Request(null, "ada", null, " abcd1234")).username());
+    }
+
+    @Test
     void anInvitationIsForItsOwnAccountAndWorksOnce() {
         users.ensureUser("bob", "Bob", Set.of("user"));
         String token = users.createInvite("bob", "Bob", Set.of("user"), Duration.ofDays(1)).token();
         var registration = registration(true, false);
-        var asSomeoneElse = new Registration.Request(token, "ada", "Ada");
+        var asSomeoneElse = new Registration.Request(token, "ada", "Ada", null);
 
         assertEquals("bob", registration.begin(asSomeoneElse).username());
         assertEquals("bob", registration.complete(asSomeoneElse, credential("b")).username());
@@ -72,7 +84,7 @@ class RegistrationTest {
     @Test
     void theDisplayNameGivenWithTheChallengeIsKept() {
         var registration = registration(true, false);
-        registration.begin(new Registration.Request(null, "ada", "Ada Lovelace"));
+        registration.begin(new Registration.Request(null, "ada", "Ada Lovelace", "ABCD-1234"));
         assertEquals("Ada Lovelace", registration.complete(named("ada"), credential("a")).displayName());
     }
 
@@ -83,12 +95,13 @@ class RegistrationTest {
 
     private Registration registration(boolean enabled, boolean open) {
         var settings = new PasskeySettings(enabled, open, 500, Optional.empty(),
-                ViewAccess.DefaultAccess.SIGNED_IN, List.of(), "Test", dir);
+                ViewAccess.DefaultAccess.SIGNED_IN, List.of(), "Test", dir,
+                "http://localhost", Optional.of("ABCD-1234"));
         return new Registration(new AuthConfig(settings, users), users);
     }
 
     private static Registration.Request named(String username) {
-        return new Registration.Request(null, username, null);
+        return new Registration.Request(null, username, null, "ABCD-1234");
     }
 
     private static Credential credential(String id) {

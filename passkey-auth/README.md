@@ -4,7 +4,7 @@ Sign-in with **passkeys instead of passwords** for Vaadin applications, on **Qua
 or **Spring Boot**. Add one dependency to get:
 
 - sign-in with Face ID, a fingerprint, a PIN or a security key
-- a one-time screen where the first administrator registers
+- a one-time screen where the first administrator registers, with a code from the server's log
 - a **Users** view: invite people with a single-use link, give them roles, remove them
 - a **My account** view
 - access rules for views with the standard annotations
@@ -38,8 +38,17 @@ applications that run on **one server**; with several, use a real identity provi
 </dependency>
 ```
 
-Start the application, open it on `localhost` and choose **Sign in**. The first person
-to register becomes the administrator, and invites the others from **Users**.
+Start the application and open the link in its log:
+
+```
+There is no administrator yet. To register the first one, open
+    http://localhost:8080/login?setup=7KQM-XW3T-9HRB
+or enter the setup code 7KQM-XW3T-9HRB on the sign-in page.
+```
+
+You are now the administrator, and invite the others from **Users**. The code shows
+that you have access to the server, so nobody else can claim a new application first.
+It changes at each start and is not needed after this.
 
 Then say who may open each view:
 
@@ -76,13 +85,12 @@ Or in development mode, in the demo's folder, `../../mvnw spring-boot:run` or
    passkey.origin=https://app.example.org
    ```
 3. **Choose where users are kept.** The default is a folder in the working directory.
-   If the application starts in another place, it finds no users and lets the first
-   visitor become the administrator.
+   If the application starts in another place, it finds no users and asks for a first
+   administrator again.
    ```properties
    passkey.users-dir=/var/lib/myapp/users
    ```
-4. **Register yourself right after the first start,** before others find the address.
-5. **Restarts.** On Quarkus, set `QUARKUS_HTTP_AUTH_SESSION_ENCRYPTION_KEY` (at least 16
+4. **Restarts.** On Quarkus, set `QUARKUS_HTTP_AUTH_SESSION_ENCRYPTION_KEY` (at least 16
    random characters) in the environment, or a restart signs everybody out. On Spring
    Boot sign-ins live in the HTTP session, so there a restart signs people out unless
    the application stores its sessions.
@@ -98,6 +106,7 @@ The same on both platforms:
 | `passkey.app-name` | `Vaadin application` | Shown in invitations and by the browser when it creates a passkey. |
 | `passkey.roles` | – | The application's own roles, comma separated, offered in **Users**. |
 | `passkey.default-access` | `signed-in` | Who may open a view without an access annotation: `signed-in` or `public`. |
+| `passkey.setup-code` | new at each start | A fixed setup code, for when the log is hard to read. Keep it secret, and make it long. |
 | `passkey.enabled` | `true` | Off: nothing is guarded, and the application works in full for everyone. |
 | `passkey.open-registration` | `false` | On: anyone may create an account, always as an ordinary `user`. For public demos. |
 | `passkey.max-users` | `500` | Cap on accounts created through open registration. |
@@ -165,7 +174,8 @@ register them with open registration off, then turn it on.
 
 - **A user lost their device:** make a new invitation link for them in **Users**.
 - **The only administrator did:** stop the application and delete the `users` folder in
-  `passkey.users-dir`. The next start asks for a first administrator again.
+  `passkey.users-dir`. The next start asks for a first administrator again, with a new
+  setup code in the log.
 
 ## How it is built
 

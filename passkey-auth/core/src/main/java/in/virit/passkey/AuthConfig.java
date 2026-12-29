@@ -17,10 +17,12 @@ public class AuthConfig {
 
     private final PasskeySettings settings;
     private final UserStore users;
+    private final SetupCode setupCode;
 
     public AuthConfig(PasskeySettings settings, UserStore users) {
         this.settings = settings;
         this.users = users;
+        this.setupCode = new SetupCode(settings);
     }
 
     public boolean authEnabled() {
@@ -55,9 +57,24 @@ public class AuthConfig {
         return settings.accountRetention();
     }
 
+    SetupCode setupCode() {
+        return setupCode;
+    }
+
+    /**
+     * Tells in the log how to register the first administrator, if there is none;
+     * called by the platform once the application is up.
+     */
+    public void announceSetup() {
+        if (bootstrapMode()) {
+            setupCode.announce();
+        }
+    }
+
     /**
      * True while sign-in is required but no passkey has been registered yet: the
-     * one window in which the first administrator may enroll without an invite.
+     * one window in which the first administrator may enroll without an invite,
+     * by giving the {@link SetupCode}.
      * Never with open registration, where the first visitor would otherwise
      * become the administrator.
      */
