@@ -167,7 +167,7 @@ and reload. Installed PWAs may retain a cached icon until reinstalled.
 
 ## Blink a LED and Pi4J
 
-The example uses Vaadin **25.3.0** and its Switch component.
+The example uses Vaadin **25.4.1** and its Switch component.
 `BlinkLedView` uses `led/LedService`, which drives one output through the
 `Pi4JContext` shared with the pi-helpers panels; the GPIO screen shows the LED
 pin as taken by the application while the LED is on. Pi4J core and the FFM

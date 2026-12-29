@@ -12,8 +12,8 @@
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <quarkus.version>3.37.2</quarkus.version>
-        <vaadin.version>25.3.0</vaadin.version>
+        <quarkus.version>3.40.2.1</quarkus.version>
+        <vaadin.version>25.4.1</vaadin.version>
         <pi4j.version>4.0.2</pi4j.version>
     </properties>
     <dependencyManagement>
@@ -63,7 +63,7 @@
         <dependency>
             <groupId>com.vaadin</groupId>
             <artifactId>browserless-test-quarkus</artifactId>
-            <version>1.1.2</version>
+            <version>${vaadin.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -71,12 +71,12 @@
         <plugins>
             <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.14.1</version>
+                <version>3.16.0</version>
                 <configuration><parameters>true</parameters></configuration>
             </plugin>
             <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.4</version>
+                <version>3.7.0</version>
                 <configuration>
                     <!-- Vaadin's element state provider asserts lower-case attribute names, which
                          SVG attributes such as viewBox violate; production never runs with assertions. -->
@@ -89,7 +89,7 @@
             <plugin>
                 <!-- The browserless test base, for applications testing their own views the same way. -->
                 <artifactId>maven-jar-plugin</artifactId>
-                <version>3.4.2</version>
+                <version>3.5.1</version>
                 <executions>
                     <execution>
                         <goals><goal>test-jar</goal></goals>
