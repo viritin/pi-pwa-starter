@@ -240,9 +240,9 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
             }
         }
 
-        class CreateButton extends FormButton {
+        class CreateButton extends DefaultButton {
             CreateButton(String text, String id) {
-                super(text, SignUpCard.this, SignUpCard.this::create);
+                super(text, SignUpCard.this::create);
                 setId(id);
             }
         }

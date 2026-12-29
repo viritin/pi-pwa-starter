@@ -1,6 +1,5 @@
 package in.virit.passkey;
 
-import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.card.Card;
@@ -21,6 +20,7 @@ import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.RolesAllowed;
+import org.vaadin.firitin.components.button.DefaultButton;
 import org.vaadin.firitin.layouts.HorizontalFloatLayout;
 import org.vaadin.firitin.util.ResizeObserver;
 import org.vaadin.firitin.util.style.LumoProps;
@@ -176,14 +176,13 @@ public class UsersView extends VerticalLayout {
             if (users.isOnlyAdmin(user)) {
                 roles.lockAdministrator();
             }
-            var form = new ContentColumn(displayName, roles);
-            add(form);
-            getFooter().add(new Button("Cancel", e -> close()), new SaveButton(user, form));
+            add(new ContentColumn(displayName, roles));
+            getFooter().add(new Button("Cancel", e -> close()), new SaveButton(user));
         }
 
-        class SaveButton extends FormButton {
-            SaveButton(User user, Component form) {
-                super("Save", form, () -> {
+        class SaveButton extends DefaultButton {
+            SaveButton(User user) {
+                super("Save", () -> {
                     if (change(() -> users.updateProfile(user.username(), displayName.getValue(), roles.getRoles()))) {
                         close();
                     }
@@ -250,9 +249,9 @@ public class UsersView extends VerticalLayout {
         }
 
         /** Disabled until there is a username. */
-        class CreateButton extends FormButton {
+        class CreateButton extends DefaultButton {
             CreateButton() {
-                super("Create user & invite link", AddUserForm.this, AddUserForm.this::create);
+                super("Create user & invite link", AddUserForm.this::create);
                 setEnabled(false);
             }
         }
