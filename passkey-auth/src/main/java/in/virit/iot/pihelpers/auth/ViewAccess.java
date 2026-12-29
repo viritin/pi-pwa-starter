@@ -87,6 +87,34 @@ public class ViewAccess {
     }
 
     /**
+     * True when the current visitor may do what needs an account: they are signed
+     * in, or sign-in is not in use at all. For parts of a view that others see.
+     */
+    public boolean signedIn() {
+        return hasRole(User.USER);
+    }
+
+    /**
+     * True when the current visitor has the role, or sign-in is not in use at all.
+     * Reads the roles as they are now, so ask when building the view and again when
+     * carrying out the action.
+     */
+    public boolean hasRole(String role) {
+        return !auth.authEnabled() || CurrentUser.get().map(AuthUser::username)
+                .filter(name -> users.rolesFor(name).contains(role)).isPresent();
+    }
+
+    /**
+     * The same for a plain HTTP request, such as a REST endpoint serving files that
+     * a view shows: views are guarded by annotations, but their files need this.
+     * Takes the request's identity; one whose account is gone has no roles.
+     */
+    public boolean hasRole(SecurityIdentity identity, String role) {
+        return !auth.authEnabled() || identity != null && !identity.isAnonymous()
+                && users.rolesFor(identity.getPrincipal().getName()).contains(role);
+    }
+
+    /**
      * True when the view belongs in the current visitor's menu: they may open it,
      * and of the sign-in pages only the one that makes sense now is offered.
      */

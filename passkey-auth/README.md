@@ -51,7 +51,13 @@ relying party in production:
 ```properties
 quarkus.webauthn.relying-party.id=pi.example.org
 quarkus.webauthn.origins=https://pi.example.org
+# Only invited registration, through the library's own endpoints
+quarkus.webauthn.enable-login-endpoint=true
+quarkus.webauthn.enable-registration-endpoint=false
 ```
+
+Also give the server a fixed `QUARKUS_HTTP_AUTH_SESSION_ENCRYPTION_KEY` (at least 16
+random characters) in its environment. Without one, a restart signs everybody out.
 
 ## Configuration
 
@@ -67,6 +73,10 @@ quarkus.webauthn.origins=https://pi.example.org
 | `starter.app.name` | `Pi App` | Application name used in invite share texts. |
 
 ## Who may open which view
+
+The library's own **Users** and **My account** views get the application's frame when
+its layout is annotated `@Layout`. The sign-in pages stand outside it, so put
+`@StyleSheet` annotations on the `AppShellConfigurator`, not on the layout.
 
 Annotate the views with the standard annotations; the library checks them on every
 navigation, also for views outside the application's `@Layout`:
@@ -94,8 +104,25 @@ Viritin's `MainLayout`:
 }
 ```
 
-Inside a view, `CurrentUser.get()` tells who is there and `hasRole("operator")`
-whether to offer an action. Check again where the action is carried out.
+Inside a view that others see too, `access.signedIn()` and `access.hasRole("operator")`
+tell whether to offer an action. Ask again where the action is carried out. Both are
+true when sign-in is off, so the application then works in full for everyone.
+`CurrentUser.get()` tells who is there.
+
+**Files behind a view need their own check.** An annotation guards the view, not the
+REST endpoint its images come from. Ask with the identity of the request:
+
+```java
+@Inject ViewAccess access;
+@Inject SecurityIdentity identity;
+
+@GET public Response image() {
+    if (!access.hasRole(identity, User.USER)) return Response.status(401).build();
+    // ... and send it with Cache-Control: private, never public
+}
+```
+
+In a Vert.x route the identity comes from `QuarkusHttpUser.getSecurityIdentity(ctx, null)`.
 
 **Views with `@RolesAllowed` that update from a background thread:** Quarkus checks
 the annotation too, on each non-private method of the view class, against the current

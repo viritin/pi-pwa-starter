@@ -82,6 +82,7 @@ class ViewAccessTest extends ViewTest {
         assertOpens(LoginView.class, OperatorView.class);
         assertOpens(LoginView.class, UsersView.class);
         assertTrue(access.inMenu(LoginView.class));
+        assertFalse(access.signedIn());
         assertFalse(access.inMenu(UsersView.class));
     }
 
@@ -93,8 +94,11 @@ class ViewAccessTest extends ViewTest {
         assertOpens(HasErrorParameter.class, UsersView.class);
         assertOpens(HasErrorParameter.class, OperatorView.class);
         assertFalse(access.inMenu(OperatorView.class));
+        assertTrue(access.signedIn());
+        assertFalse(access.hasRole("operator"));
 
         users.updateProfile("bob", "bob", Set.of("user", "operator"));
+        assertTrue(access.hasRole("operator"), "without navigating first");
         assertOpens(OperatorView.class, OperatorView.class);
         assertTrue(access.inMenu(OperatorView.class));
         assertFalse(access.inMenu(LoginView.class));
