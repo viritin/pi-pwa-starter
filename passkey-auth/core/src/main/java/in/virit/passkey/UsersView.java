@@ -14,6 +14,7 @@ import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.dom.Style;
 import com.vaadin.flow.router.Menu;
 import com.vaadin.flow.router.PageTitle;
@@ -204,37 +205,56 @@ public class UsersView extends VerticalLayout {
 
     /** Create a new person and immediately offer their registration link. */
     class AddUserForm extends Card {
+        private final UsernameField username = new UsernameField();
+        private final TextField displayName = new TextField("Display name");
+        private final RolePicker roles = new RolePicker(auth.assignableRoles());
+        private final CreateButton create = new CreateButton();
+
         AddUserForm() {
             setWidthFull();
-            var username = new TextField("Username");
-            username.setPattern("[a-zA-Z0-9._-]+");
-            username.setRequired(true);
-            var displayName = new TextField("Display name");
-            var roles = new RolePicker(auth.assignableRoles());
-
-            var create = new Button("Create user & invite link", e -> {
-                String name = username.getValue() == null ? "" : username.getValue().trim();
-                if (!Registration.USERNAME.matcher(name).matches()) {
-                    username.setInvalid(true);
-                    return;
-                }
-                if (users.taken(name)) {
-                    Notification.show("A user named " + name + " already exists.");
-                    return;
-                }
-                if (!change(() -> users.ensureUser(name, displayName.getValue(), roles.getRoles()))) {
-                    return;
-                }
-                username.clear();
-                // A required field just emptied for the next person is not an error yet
-                username.setInvalid(false);
-                displayName.clear();
-                roles.clear();
-                InviteButton.offer(users.find(name).orElseThrow(), users, InviteButton.DEFAULT_VALIDITY, appName);
-            });
-            create.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-
             add(new HorizontalFloatLayout(username, displayName, roles, create));
+        }
+
+        private void create() {
+            String name = username.getName();
+            if (users.taken(name)) {
+                Notification.show("A user named " + name + " already exists.");
+                return;
+            }
+            if (!change(() -> users.ensureUser(name, displayName.getValue(), roles.getRoles()))) {
+                return;
+            }
+            username.clear();
+            // A required field just emptied for the next person is not an error yet
+            username.setInvalid(false);
+            displayName.clear();
+            roles.clear();
+            InviteButton.offer(users.find(name).orElseThrow(), users, InviteButton.DEFAULT_VALIDITY, appName);
+        }
+
+        /** Tells on each key press whether there is a name to create a user with. */
+        class UsernameField extends TextField {
+            UsernameField() {
+                super("Username");
+                setPattern("[a-zA-Z0-9._-]+");
+                setMaxLength(32);
+                setRequired(true);
+                setValueChangeMode(ValueChangeMode.EAGER);
+                addValueChangeListener(e -> create.setEnabled(Registration.USERNAME.matcher(getName()).matches()));
+            }
+
+            String getName() {
+                return getValue().trim();
+            }
+        }
+
+        /** Disabled until there is a username. */
+        class CreateButton extends Button {
+            CreateButton() {
+                super("Create user & invite link", e -> create());
+                addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+                setEnabled(false);
+            }
         }
     }
 }

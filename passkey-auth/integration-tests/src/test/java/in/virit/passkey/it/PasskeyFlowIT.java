@@ -70,10 +70,12 @@ class PasskeyFlowIT {
             assertEquals(400, status(bob, "/passkey/register-options?username=bob"));
 
             ada.navigate(app.at("users").toString());
+            assertThat(ada.getByRole(AriaRole.BUTTON, named("Create user & invite link"))).isDisabled();
             ada.getByLabel("Username").fill("bob");
             ada.getByRole(AriaRole.BUTTON, named("Create user & invite link")).click();
             String invitation = ada.locator("vaadin-dialog input[readonly]").inputValue();
             ada.getByRole(AriaRole.BUTTON, named("Close")).click();
+            assertThat(ada.getByRole(AriaRole.BUTTON, named("Create user & invite link"))).isDisabled();
 
             bob.navigate(invitation);
             bob.getByRole(AriaRole.BUTTON, named("Create my passkey")).click();
