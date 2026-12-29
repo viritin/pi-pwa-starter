@@ -13,9 +13,11 @@ import io.quarkus.test.junit.TestProfile;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
+import java.util.List;
 import java.util.Map;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Accounts by invitation only, from real browsers: the first administrator enrolls,
@@ -44,6 +46,12 @@ class InvitationIT {
             admin.getByLabel("Username").fill("bob");
             button(admin, "Create user & invite link").click();
             String invitation = admin.locator("vaadin-dialog input[readonly]").inputValue();
+            // This browser has no share sheet, so only copying is offered
+            assertThat(button(admin, "Share")).isHidden();
+            admin.context().grantPermissions(List.of("clipboard-read", "clipboard-write"));
+            button(admin, "Copy").click();
+            assertThat(admin.getByText("Link copied")).isVisible();
+            assertEquals(invitation, admin.evaluate("navigator.clipboard.readText()"));
             button(admin, "Close").click();
 
             // Nobody gets in without the link
@@ -69,6 +77,15 @@ class InvitationIT {
 
             invited.reload();
             assertThat(link(invited, "Users")).isVisible();
+
+            // With a share sheet (a stand-in here) the link goes there
+            admin.addInitScript("navigator.share = async data => { window.shared = data.url; }; navigator.canShare = () => true;");
+            admin.reload();
+            button(admin, "Invite link").first().click();
+            String shared = admin.locator("vaadin-dialog input[readonly]").inputValue();
+            button(admin, "Share").click();
+            admin.waitForFunction("window.shared");
+            assertEquals(shared, admin.evaluate("window.shared"));
         }
     }
 

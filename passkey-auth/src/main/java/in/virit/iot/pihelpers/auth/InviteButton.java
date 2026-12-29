@@ -3,12 +3,15 @@ package in.virit.iot.pihelpers.auth;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.clipboard.Clipboard;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.component.webshare.ShareContent;
 import com.vaadin.flow.component.webshare.WebShare;
+import com.vaadin.flow.component.webshare.WebShareSupport;
 
 import java.time.Duration;
 
@@ -52,8 +55,7 @@ public class InviteButton extends Button {
                     new Paragraph("Send this single-use link to " + username
                             + ". It expires in " + validity.toDays() + " days."),
                     field));
-            getFooter().add(new Button("Copy", e ->
-                            field.getElement().executeJs("navigator.clipboard && navigator.clipboard.writeText($0)", link)),
+            getFooter().add(new CopyButton(link, field),
                     new ShareButton(link, appName),
                     new Button("Close", e -> close()));
         }
@@ -66,8 +68,23 @@ public class InviteButton extends Button {
             }
         }
 
+        /** Copies the link and says so; where the browser refuses, selects it for copying by hand. */
+        static class CopyButton extends Button {
+            CopyButton(String link, LinkField field) {
+                super("Copy", VaadinIcon.COPY.create());
+                Clipboard.onClick(this).writeText(link,
+                        copied -> Notification.show("Link copied"),
+                        error -> {
+                            field.focus();
+                            field.getElement().executeJs("this.inputElement.select()");
+                            Notification.show("The browser did not allow copying. Copy the selected link yourself.");
+                        });
+            }
+        }
+
         /**
-         * Opens the native share sheet. Web Share must fire within the click's
+         * Opens the native share sheet; hidden in browsers without one, such as
+         * Firefox on a desktop. Web Share must fire within the click's
          * user-gesture window, so the button is armed here at construction.
          */
         static class ShareButton extends Button {
@@ -78,6 +95,7 @@ public class InviteButton extends Button {
                         .title(appName + " registration")
                         .text("You've been invited to " + appName + ". Set up your passkey:")
                         .url(link));
+                bindVisible(WebShare.supportSignal().map(support -> support != WebShareSupport.UNSUPPORTED));
             }
         }
     }
