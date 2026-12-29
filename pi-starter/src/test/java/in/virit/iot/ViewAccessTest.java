@@ -7,14 +7,14 @@ import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.router.HasErrorParameter;
 import in.virit.iot.access.OperatorView;
 import in.virit.iot.access.UnannotatedView;
-import in.virit.iot.pihelpers.auth.AccountView;
-import in.virit.iot.pihelpers.auth.Credential;
-import in.virit.iot.pihelpers.auth.LoginView;
-import in.virit.iot.pihelpers.auth.PasskeyRoutes;
-import in.virit.iot.pihelpers.auth.User;
-import in.virit.iot.pihelpers.auth.UserStore;
-import in.virit.iot.pihelpers.auth.UsersView;
-import in.virit.iot.pihelpers.auth.ViewAccess;
+import in.virit.passkey.AccountView;
+import in.virit.passkey.Credential;
+import in.virit.passkey.LoginView;
+import in.virit.passkey.Registration;
+import in.virit.passkey.User;
+import in.virit.passkey.UserStore;
+import in.virit.passkey.UsersView;
+import in.virit.passkey.ViewAccess;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
@@ -67,7 +67,7 @@ class ViewAccessTest extends ViewTest {
         users.ensureUser(name, name, roles);
         if (users.find(name).orElseThrow().credentials().isEmpty()) {
             users.addCredential(name, new Credential("cred-" + name, new byte[]{1}, -7L, 0L,
-                    new UUID(0, 0), "Passkey", Instant.now()));
+                    new UUID(0, 0), "Passkey", Instant.now(), null));
         }
     }
 
@@ -155,7 +155,7 @@ class ViewAccessTest extends ViewTest {
 
     private int registrationOptions(String suffix) throws Exception {
         try (HttpClient client = HttpClient.newHttpClient()) {
-            return client.send(HttpRequest.newBuilder(root.resolve(PasskeyRoutes.OPTIONS_PATH + suffix)).build(),
+            return client.send(HttpRequest.newBuilder(root.resolve(Registration.OPTIONS_PATH + suffix)).build(),
                     HttpResponse.BodyHandlers.ofString()).statusCode();
         }
     }

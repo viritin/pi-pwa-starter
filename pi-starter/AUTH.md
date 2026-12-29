@@ -1,8 +1,9 @@
 # Authentication
 
 This app can require **passwordless sign-in with passkeys (WebAuthn)**. The feature
-lives in the **passkey-auth** module, which comes along with pi-helpers, and is
-documented in [its README](../passkey-auth/README.md). It is **off by default**.
+is the **Passkey Auth** library, which comes along with pi-helpers, and is
+documented in [its README](../passkey-auth/README.md); where that says `passkey.*`,
+use the `starter.auth.*` keys here. It is **off by default**.
 
 Turn it on:
 

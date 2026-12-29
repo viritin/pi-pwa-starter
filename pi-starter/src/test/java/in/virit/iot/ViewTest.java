@@ -1,5 +1,6 @@
 package in.virit.iot;
 
+import in.virit.passkey.LoginView;
 import java.util.Set;
 
 /**
@@ -12,6 +13,6 @@ abstract class ViewTest extends in.virit.iot.pihelpers.testing.ViewTest {
 
     @Override
     protected Set<String> scanPackages() {
-        return Set.of(TopLayout.class.getPackageName());
+        return Set.of(TopLayout.class.getPackageName(), LoginView.class.getPackageName());
     }
 }

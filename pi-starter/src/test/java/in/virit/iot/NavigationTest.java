@@ -7,7 +7,7 @@ import in.virit.iot.pihelpers.tools.OneWireView;
 import in.virit.iot.pihelpers.tools.BleView;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.html.H1;
-import in.virit.iot.pihelpers.auth.UsersView;
+import in.virit.passkey.UsersView;
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
 

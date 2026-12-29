@@ -1,8 +1,8 @@
 package in.virit.iot;
 
 import com.vaadin.flow.component.UI;
-import in.virit.iot.pihelpers.auth.AuthConfig;
-import in.virit.iot.pihelpers.auth.LoginView;
+import in.virit.passkey.AuthConfig;
+import in.virit.passkey.LoginView;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;

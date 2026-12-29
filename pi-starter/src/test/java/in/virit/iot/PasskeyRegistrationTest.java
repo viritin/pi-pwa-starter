@@ -1,6 +1,6 @@
 package in.virit.iot;
 
-import in.virit.iot.pihelpers.auth.PasskeyRoutes;
+import in.virit.passkey.Registration;
 
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -32,7 +32,7 @@ class PasskeyRegistrationTest {
     @Test
     void bootstrapReturnsARegistrationChallenge() throws Exception {
         HttpResponse<String> response = get(root.resolve(
-                PasskeyRoutes.OPTIONS_PATH + "?username=admin&displayName=Admin"));
+                Registration.OPTIONS_PATH + "?username=admin&displayName=Admin"));
         assertEquals(200, response.statusCode());
         assertTrue(response.body().contains("challenge"), () -> "expected a challenge, got: " + response.body());
         assertTrue(response.headers().firstValue("set-cookie").isPresent(), "challenge cookie must be set");
@@ -42,7 +42,7 @@ class PasskeyRegistrationTest {
     void registrationWithoutInviteOrBootstrapIsRejected() throws Exception {
         // A token that does not exist: neither a valid invite nor (with the admin
         // request above) necessarily bootstrap — the point is a bad token fails.
-        HttpResponse<String> response = get(root.resolve(PasskeyRoutes.OPTIONS_PATH + "/does-not-exist"));
+        HttpResponse<String> response = get(root.resolve(Registration.OPTIONS_PATH + "/does-not-exist"));
         assertEquals(400, response.statusCode());
     }
 

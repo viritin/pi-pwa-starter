@@ -224,7 +224,15 @@ optional passkey login below is one way to do it.
 ## Optional passkey authentication
 
 An **optional, passwordless login with passkeys (WebAuthn)** comes along with
-pi-helpers. It lives in its own module, [`passkey-auth`](../passkey-auth/README.md),
-which pi-helpers depends on, so an application gets it transitively. It is **off by
-default** (`starter.auth.enabled=false`). Setup, configuration, the application's
-gate and roles are documented in [its README](../passkey-auth/README.md).
+pi-helpers. It is a library of its own, [Passkey Auth](../passkey-auth/README.md),
+which pi-helpers depends on, so an application gets it transitively. Here it is **off
+by default**, and configured with `starter.auth.*` in place of `passkey.*`:
+
+| Here | In the library |
+| --- | --- |
+| `starter.auth.enabled` (off unless set) | `passkey.enabled` |
+| `starter.auth.open-registration`, `.default-access`, `.roles`, `.max-users`, `.account-retention` | `passkey.` and the same |
+| `starter.users-dir` (`~/.pipwa/users`) | `passkey.users-dir` |
+| `starter.app.name` | `passkey.app-name` |
+
+Setup, access rules and roles are documented in [its README](../passkey-auth/README.md).

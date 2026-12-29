@@ -7,7 +7,7 @@ import com.vaadin.flow.router.Layout;
 import jakarta.inject.Inject;
 import org.vaadin.firitin.appframework.MobileMainLayout;
 import org.vaadin.firitin.appframework.NavigationItem;
-import in.virit.iot.pihelpers.auth.ViewAccess;
+import in.virit.passkey.ViewAccess;
 import in.virit.iot.pihelpers.AppInfo;
 import in.virit.iot.pihelpers.diagnostics.IncidentOverlay;
 
