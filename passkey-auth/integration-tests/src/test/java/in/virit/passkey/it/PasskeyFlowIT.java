@@ -58,7 +58,7 @@ class PasskeyFlowIT {
             assertThat(ada.getByText("Not the setup code.")).isVisible();
             assertEquals(400, status(ada, "/passkey/register-options?username=ada"));
             ada.locator("#first-admin-setup-code input").fill(app.setupLink().replaceFirst(".*=", ""));
-            ada.locator("#first-admin-create").click();
+            ada.locator("#first-admin-setup-code input").press("Enter");
             assertHeading(ada, "Members only");
             assertMenu(ada, "Guestbook", "Members", "Users", "My account", "Sign out");
             assertEquals(200, status(ada, "/api/messages/count"));
@@ -72,13 +72,18 @@ class PasskeyFlowIT {
             ada.navigate(app.at("users").toString());
             assertThat(ada.getByRole(AriaRole.BUTTON, named("Create user & invite link"))).isDisabled();
             ada.getByLabel("Username").fill("bob");
-            ada.getByRole(AriaRole.BUTTON, named("Create user & invite link")).click();
+            // Enter elsewhere on the page is not for the form
+            ada.getByRole(AriaRole.BUTTON, named("Edit ada")).press("Enter");
+            ada.getByRole(AriaRole.BUTTON, named("Cancel")).press("Enter");
+            assertThat(ada.getByRole(AriaRole.BUTTON, named("Edit bob"))).hasCount(0);
+            ada.getByLabel("Username").press("Enter");
             String invitation = ada.locator("vaadin-dialog input[readonly]").inputValue();
             ada.getByRole(AriaRole.BUTTON, named("Close")).click();
             assertThat(ada.getByRole(AriaRole.BUTTON, named("Create user & invite link"))).isDisabled();
 
             bob.navigate(invitation);
-            bob.getByRole(AriaRole.BUTTON, named("Create my passkey")).click();
+            assertThat(bob.getByRole(AriaRole.BUTTON, named("Create my passkey"))).isVisible();
+            bob.keyboard().press("Enter");
             assertHeading(bob, "Guestbook");
             assertMenu(bob, "Guestbook", "Members", "My account", "Sign out");
             bob.getByLabel("Your message").fill("Hello");
@@ -97,7 +102,9 @@ class PasskeyFlowIT {
             assertThat(bob.getByRole(AriaRole.BUTTON, named("Remove all messages"))).hasCount(0);
             ada.getByRole(AriaRole.BUTTON, named("Edit bob")).click();
             ada.locator("vaadin-dialog").getByLabel("moderator").check();
-            ada.getByRole(AriaRole.BUTTON, named("Save")).click();
+            ada.locator("vaadin-dialog").getByLabel("Display name").fill("Bob");
+            ada.locator("vaadin-dialog").getByLabel("Display name").press("Enter");
+            assertThat(ada.locator("vaadin-grid").getByText("Bob", new Locator.GetByTextOptions().setExact(true))).isVisible();
             assertThat(ada.locator("vaadin-dialog").getByLabel("moderator")).hasCount(0);
             assertEquals(200, status(bob, "/api/messages/authors"));
             bob.navigate(app.at("moderation").toString());
@@ -108,7 +115,8 @@ class PasskeyFlowIT {
             assertMenu(bob, "Guestbook", "Sign in");
             assertNeedsSignIn(bob, "/api/messages/count");
             menuItem(bob, "Sign in").click();
-            bob.locator("#sign-in-passkey").click();
+            assertThat(bob.locator("#sign-in-passkey")).isVisible();
+            bob.keyboard().press("Enter");
             assertMenu(bob, "Guestbook", "Members", "Moderation", "My account", "Sign out");
 
             // A removed account is out at once
@@ -156,7 +164,8 @@ class PasskeyFlowIT {
             Page ada = newDevice();
             ada.navigate(app.at("login").toString());
             ada.locator("#sign-up-username input").fill("ada");
-            ada.locator("#sign-up-create").click();
+            // Signs up, and does not press the sign-in button on the same page
+            ada.locator("#sign-up-username input").press("Enter");
             assertMenu(ada, "Guestbook", "Members", "My account", "Sign out");
 
             // Neither the same name in another case, nor what Spring Security calls strangers

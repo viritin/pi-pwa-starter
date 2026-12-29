@@ -1,5 +1,6 @@
 package in.virit.passkey;
 
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.card.Card;
@@ -175,18 +176,18 @@ public class UsersView extends VerticalLayout {
             if (users.isOnlyAdmin(user)) {
                 roles.lockAdministrator();
             }
-            add(new ContentColumn(displayName, roles));
-            getFooter().add(new Button("Cancel", e -> close()), new SaveButton(user));
+            var form = new ContentColumn(displayName, roles);
+            add(form);
+            getFooter().add(new Button("Cancel", e -> close()), new SaveButton(user, form));
         }
 
-        class SaveButton extends Button {
-            SaveButton(User user) {
-                super("Save", e -> {
+        class SaveButton extends FormButton {
+            SaveButton(User user, Component form) {
+                super("Save", form, () -> {
                     if (change(() -> users.updateProfile(user.username(), displayName.getValue(), roles.getRoles()))) {
                         close();
                     }
                 });
-                addThemeVariants(ButtonVariant.LUMO_PRIMARY);
             }
         }
     }
@@ -249,10 +250,9 @@ public class UsersView extends VerticalLayout {
         }
 
         /** Disabled until there is a username. */
-        class CreateButton extends Button {
+        class CreateButton extends FormButton {
             CreateButton() {
-                super("Create user & invite link", e -> create());
-                addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+                super("Create user & invite link", AddUserForm.this, AddUserForm.this::create);
                 setEnabled(false);
             }
         }

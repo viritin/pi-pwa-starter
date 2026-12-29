@@ -1,8 +1,6 @@
 package in.virit.passkey;
 
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.card.Card;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.Paragraph;
@@ -12,6 +10,8 @@ import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
+
+import org.vaadin.firitin.components.button.DefaultButton;
 
 import java.util.List;
 import java.util.Optional;
@@ -56,7 +56,7 @@ public class RegisterView extends StandalonePage implements BeforeEnterObserver 
         }
 
         /** Runs the registration ceremony against the invite-gated endpoints, then signs in. */
-        static class RegisterButton extends Button {
+        static class RegisterButton extends DefaultButton {
             RegisterButton(String token, InviteToken invite) {
                 super("Create my passkey", e -> PasskeyClient.register(
                                 Registration.OPTIONS_PATH + "/" + token,
@@ -73,7 +73,6 @@ public class RegisterView extends StandalonePage implements BeforeEnterObserver 
                                 }
                             });
                         }));
-                addThemeVariants(ButtonVariant.LUMO_PRIMARY);
             }
         }
     }

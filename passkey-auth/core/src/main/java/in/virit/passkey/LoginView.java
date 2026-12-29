@@ -2,8 +2,6 @@ package in.virit.passkey;
 
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.button.Button;
-import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.card.Card;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.Paragraph;
@@ -17,6 +15,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
+import org.vaadin.firitin.components.button.DefaultButton;
 import org.vaadin.firitin.util.style.LumoProps;
 
 import java.util.function.Function;
@@ -130,12 +129,11 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
             }
         }
 
-        static class SignInButton extends Button {
+        static class SignInButton extends DefaultButton {
             SignInButton(PasskeyPlatform platform) {
                 super("Sign in with a passkey", e -> PasskeyClient.login(platform.endpoints()).whenComplete((ok, err) ->
                         afterCeremony(Boolean.TRUE.equals(ok), "Sign-in failed or was cancelled.")));
                 setId("sign-in-passkey");
-                addThemeVariants(ButtonVariant.LUMO_PRIMARY);
             }
         }
     }
@@ -242,11 +240,10 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
             }
         }
 
-        class CreateButton extends Button {
+        class CreateButton extends FormButton {
             CreateButton(String text, String id) {
-                super(text, e -> create());
+                super(text, SignUpCard.this, SignUpCard.this::create);
                 setId(id);
-                addThemeVariants(ButtonVariant.LUMO_PRIMARY);
             }
         }
     }
