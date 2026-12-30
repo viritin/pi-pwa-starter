@@ -54,6 +54,7 @@ class PasskeyLoginIT {
             page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Sign in").setExact(true)).click();
 
             // Bootstrap: create the first administrator's passkey.
+            page.locator("#first-admin-setup-code input").fill("TEST-CODE");
             page.locator("#first-admin-username input").fill("admin");
             page.locator("#first-admin-create").click();
             assertThat(page.getByRole(AriaRole.HEADING,
@@ -100,6 +101,7 @@ class PasskeyLoginIT {
             // production relying-party.id/origins left in application.properties.
             return Map.of(
                     "starter.auth.enabled", "true",
+                    "starter.auth.setup-code", "TEST-CODE",
                     "starter.users-dir", IT_USERS_DIR,
                     "quarkus.http.test-port", "8081",
                     "quarkus.webauthn.relying-party.id", "localhost",

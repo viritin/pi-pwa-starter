@@ -15,8 +15,9 @@ Then start the app and open the link in its log. It enrolls the first administra
 who can then add users from **Users**. Passkeys need HTTPS
 or `localhost` (see [HTTPS.md](HTTPS.md)).
 
-What is app-specific here: `application.properties` carries the configuration, with
-views public unless annotated otherwise (`starter.auth.default-access`), and
+What is app-specific here: `application.properties` carries the configuration. With
+sign-in on, the views need it unless annotated otherwise; the front page is annotated
+`@AnonymousAllowed`. `starter.auth.default-access=public` turns that around.
 `TopLayout` shapes the menu by what the visitor may open.
 
 To try the passkey ceremony end to end in a real browser on localhost:

@@ -118,7 +118,6 @@ class InvitationIT {
                     "starter.auth.setup-code", "TEST-CODE",
                     "starter.auth.open-registration", "false",
                     "starter.auth.roles", "operator,viewer",
-                    "starter.demo.intro", "false",
                     "starter.users-dir", "target/it-users-invite-" + System.currentTimeMillis(),
                     "quarkus.http.test-port", "8081",
                     "quarkus.webauthn.relying-party.id", "localhost",
