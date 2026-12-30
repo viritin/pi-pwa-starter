@@ -121,10 +121,10 @@ win where given.
 ## The sign-in pages
 
 Set `passkey.app-name` and `passkey.app-icon` to show the application's name and icon
-above the sign-in and invitation cards. On Spring Boot the icon is let through without
+at the top of the sign-in and invitation cards. On Spring Boot the icon is let through without
 signing in.
 
-For anything else at the top of those pages, make a bean:
+For anything else there, make a bean:
 
 ```java
 @Component // on Quarkus @ApplicationScoped

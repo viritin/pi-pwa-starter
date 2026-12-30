@@ -1,14 +1,14 @@
 package in.virit.passkey;
 
 import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.card.Card;
-import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.textfield.Autocomplete;
 import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.dom.Style;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.HasDynamicTitle;
@@ -46,22 +46,15 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver, Ha
     private SignUpCard firstAdmin;
 
     public LoginView(AuthConfig auth, Registration registration, PasskeyPlatform platform, SignInHeader header) {
-        super(header);
         if (auth.bootstrapMode()) {
             auth.announceSetup();
-            firstAdmin = SignUpCard.firstAdmin(registration);
+            firstAdmin = SignUpCard.firstAdmin(header.create(), registration);
             add(firstAdmin);
         } else if (auth.openRegistration()) {
-            add(new SignInCard(platform, true), SignUpCard.open(registration));
+            add(new SignInCard(header.create(), platform, true), SignUpCard.open(registration));
         } else {
-            add(new SignInCard(platform, false));
+            add(new SignInCard(header.create(), platform, false));
         }
-    }
-
-    /** One width for the cards on the sign-in pages, so stacked ones line up; never wider than the screen. */
-    static void setCardWidth(Card card) {
-        card.setWidth("24rem");
-        card.setMaxWidth("100%");
     }
 
     /**
@@ -115,24 +108,14 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver, Ha
     }
 
     /** The ordinary case: sign in with an existing passkey. */
-    static class SignInCard extends Card {
+    static class SignInCard extends PageCard {
         /** @param openRegistration whether an account can be created on the same page */
-        SignInCard(PasskeyPlatform platform, boolean openRegistration) {
-            setCardWidth(this);
-            add(new ContentColumn(new H1(text("sign-in.title")),
-                    new Lead(text("sign-in.intro")),
-                    new SignInButton(platform, text(openRegistration
+        SignInCard(Component header, PasskeyPlatform platform, boolean openRegistration) {
+            super(header, text("sign-in.title"), text("sign-in.intro"));
+            addContent(new SignInButton(platform, text(openRegistration
                             ? "sign-in.failed-open" : "sign-in.failed")),
                     new Footnote(openRegistration ? "" : text("sign-in.no-account")),
-                    new InsecureConnectionWarning()));
-        }
-
-        /** The line under the heading, close to it. */
-        static class Lead extends Paragraph {
-            Lead(String text) {
-                super(text);
-                getStyle().setMarginTop("0");
-            }
+                    new InsecureConnectionWarning());
         }
 
         static class SignInButton extends DefaultButton {
@@ -140,6 +123,7 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver, Ha
                 super(text("sign-in.button"), e -> PasskeyClient.login(platform.endpoints()).whenComplete((ok, err) ->
                         afterCeremony(Boolean.TRUE.equals(ok), failureMessage)));
                 setId("sign-in-passkey");
+                setWidthFull();
             }
         }
     }
@@ -149,7 +133,7 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver, Ha
      * passkey exists, or anyone's under open registration. The server decides the
      * roles; this form only asks for the name.
      */
-    static class SignUpCard extends Card {
+    static class SignUpCard extends PageCard {
         private final UsernameField username;
         /** Only the first administrator is asked for one; an open account goes by its username. */
         private final TextField displayName;
@@ -158,20 +142,22 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver, Ha
         private final Function<String, String> setupCodeProblem;
         private final String failureMessage;
 
-        static SignUpCard firstAdmin(Registration registration) {
-            return new SignUpCard("setup", text("setup.username"), "first-admin", true,
+        static SignUpCard firstAdmin(Component header, Registration registration) {
+            return new SignUpCard(header, "setup", text("setup.username"), "first-admin", true,
                     name -> null, registration::setupCodeProblem);
         }
 
         static SignUpCard open(Registration registration) {
-            return new SignUpCard("sign-up", text("username"), "sign-up", false,
+            // The sign-in card above has the header already
+            return new SignUpCard(null, "sign-up", text("username"), "sign-up", false,
                     registration::openRegistrationProblem, code -> null);
         }
 
         /** @param texts what the keys of this card's texts start with */
-        private SignUpCard(String texts, String usernameLabel, String idPrefix,
+        private SignUpCard(Component header, String texts, String usernameLabel, String idPrefix,
                            boolean firstAdmin, Function<String, String> problem,
                            Function<String, String> setupCodeProblem) {
+            super(header, text(texts + ".title"), text(texts + ".intro"));
             this.problem = problem;
             this.setupCodeProblem = setupCodeProblem;
             this.failureMessage = text(texts + ".failed");
@@ -179,14 +165,11 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver, Ha
             displayName = new DisplayNameField();
             displayName.setVisible(firstAdmin);
             setupCode.setVisible(firstAdmin);
-            setCardWidth(this);
-            var content = new ContentColumn(new H1(text(texts + ".title")), new Paragraph(text(texts + ".intro")),
-                    setupCode, username, displayName, new CreateButton(text(texts + ".button"), idPrefix + "-create"));
+            addContent(setupCode, username, displayName, new CreateButton(text(texts + ".button"), idPrefix + "-create"));
             if (firstAdmin) {
                 // Under open registration the sign-in card above already has it
-                content.add(new InsecureConnectionWarning());
+                addContent(new InsecureConnectionWarning());
             }
-            add(content);
         }
 
         private void create() {
@@ -214,24 +197,31 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver, Ha
                     .whenComplete((ok, err) -> afterCeremony(Boolean.TRUE.equals(ok), failureMessage));
         }
 
-        static class SetupCodeField extends TextField {
+        /** As wide as the card, and with its label on the left, not centred like the texts. */
+        static class FormField extends TextField {
+            FormField(String label) {
+                super(label);
+                setWidthFull();
+                getStyle().setTextAlign(Style.TextAlign.LEFT);
+            }
+        }
+
+        static class SetupCodeField extends FormField {
             SetupCodeField() {
                 super(text("setup.code"));
                 setId("first-admin-setup-code");
                 setAutocomplete(Autocomplete.OFF);
                 setRequired(true);
-                setWidthFull();
             }
         }
 
-        static class DisplayNameField extends TextField {
+        static class DisplayNameField extends FormField {
             DisplayNameField() {
                 super(text("display-name"));
-                setWidthFull();
             }
         }
 
-        static class UsernameField extends TextField {
+        static class UsernameField extends FormField {
             UsernameField(String label, String id) {
                 super(label);
                 setId(id);
@@ -239,7 +229,6 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver, Ha
                 setPattern("[a-zA-Z0-9._-]+");
                 setMaxLength(32);
                 setRequired(true);
-                setWidthFull();
             }
         }
 
@@ -247,6 +236,8 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver, Ha
             CreateButton(String text, String id) {
                 super(text, SignUpCard.this::create);
                 setId(id);
+                setWidthFull();
+                getStyle().setMarginTop(".5rem");
             }
         }
     }
@@ -256,7 +247,7 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver, Ha
         Footnote(String text) {
             super(text);
             setVisible(!text.isEmpty());
-            getStyle().setFontSize(".8rem").setColor(VaadinCssProps.TEXT_COLOR_SECONDARY.var()).setMarginBottom("0");
+            getStyle().setFontSize(".8rem").setColor(VaadinCssProps.TEXT_COLOR_SECONDARY.var()).setMargin(".5rem 0 0");
         }
     }
 
@@ -270,7 +261,7 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver, Ha
             super(text("insecure"));
             setVisible(false);
             // Lumo's colour for errors, or one that reads on light and dark where the theme is another
-            getStyle().setFontSize(".8rem").setColor("var(--lumo-error-text-color, #d0342c)").setMarginBottom("0");
+            getStyle().setFontSize(".8rem").setColor("var(--lumo-error-text-color, #d0342c)").setMargin(".5rem 0 0");
         }
 
         @Override

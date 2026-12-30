@@ -3,7 +3,7 @@ package in.virit.passkey;
 import com.vaadin.flow.component.Component;
 
 /**
- * What is shown at the top of the sign-in and invitation pages, above the card. By
+ * What is shown at the top of the card on the sign-in and invitation pages. By
  * default the application's name and icon, from {@code passkey.app-name} and
  * {@code passkey.app-icon}. For anything else the application has a bean of its own:
  * <pre>{@code
@@ -14,7 +14,7 @@ import com.vaadin.flow.component.Component;
  *     }
  * }
  * }</pre>
- * These pages are open to everyone, also before signing in.
+ * It is centred. These pages are open to everyone, also before signing in.
  */
 @FunctionalInterface
 public interface SignInHeader {

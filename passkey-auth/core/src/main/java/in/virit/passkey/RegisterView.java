@@ -1,9 +1,7 @@
 package in.virit.passkey;
 
+import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.card.Card;
-import com.vaadin.flow.component.html.H1;
-import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
@@ -29,10 +27,11 @@ import static in.virit.passkey.Texts.text;
 public class RegisterView extends StandalonePage implements BeforeEnterObserver, HasDynamicTitle {
 
     private final UserStore users;
+    private final SignInHeader header;
 
     public RegisterView(UserStore users, SignInHeader header) {
-        super(header);
         this.users = users;
+        this.header = header;
     }
 
     @Override
@@ -41,19 +40,21 @@ public class RegisterView extends StandalonePage implements BeforeEnterObserver,
                 .getOrDefault("token", List.of()).stream().findFirst().orElse(null);
         Optional<InviteToken> invite = token == null ? Optional.empty()
                 : users.findInvite(token).filter(InviteToken::valid);
-        setCard(invite.map(i -> (Card) new InviteCard(token, i)).orElseGet(InvalidCard::new));
+        removeAll();
+        add(invite.map(i -> (PageCard) new InviteCard(header.create(), token, i))
+                .orElseGet(() -> new InvalidCard(header.create())));
     }
 
     /** A valid invitation: show who it is for and enroll the passkey. */
-    static class InviteCard extends Card {
-        InviteCard(String token, InviteToken invite) {
-            LoginView.setCardWidth(this);
-            var who = invite.displayName() == null || invite.displayName().isBlank()
+    static class InviteCard extends PageCard {
+        InviteCard(Component header, String token, InviteToken invite) {
+            super(header, text("invitation.title"), text("invitation.intro", who(invite)));
+            addContent(new RegisterButton(token, invite), new LoginView.InsecureConnectionWarning());
+        }
+
+        private static String who(InviteToken invite) {
+            return invite.displayName() == null || invite.displayName().isBlank()
                     ? invite.username() : invite.displayName() + " (" + invite.username() + ")";
-            add(new ContentColumn(new H1(text("invitation.title")),
-                    new Paragraph(text("invitation.intro", who)),
-                    new RegisterButton(token, invite),
-                    new LoginView.InsecureConnectionWarning()));
         }
 
         /** Runs the registration ceremony against the invite-gated endpoints, then signs in. */
@@ -74,16 +75,15 @@ public class RegisterView extends StandalonePage implements BeforeEnterObserver,
                                 }
                             });
                         }));
+                setWidthFull();
             }
         }
     }
 
     /** A missing, spent or expired link. */
-    static class InvalidCard extends Card {
-        InvalidCard() {
-            LoginView.setCardWidth(this);
-            add(new H1(text("invitation.invalid.title")),
-                    new Paragraph(text("invitation.invalid.text")));
+    static class InvalidCard extends PageCard {
+        InvalidCard(Component header) {
+            super(header, text("invitation.invalid.title"), text("invitation.invalid.text"));
         }
     }
 
