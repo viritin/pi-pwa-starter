@@ -56,7 +56,7 @@ public class UsersView extends VerticalLayout {
             add(new StatusBanner("No passkey has been registered yet. The first person to sign in "
                     + "becomes the administrator."));
         }
-        add(grid, new AddUserForm(), new LoginView.SecureContextHint());
+        add(grid, new AddUserForm(), new LoginView.InsecureConnectionWarning());
         grid.refresh();
     }
 

@@ -50,9 +50,10 @@ public class RegisterView extends StandalonePage implements BeforeEnterObserver 
             var who = invite.displayName() == null || invite.displayName().isBlank()
                     ? invite.username() : invite.displayName() + " (" + invite.username() + ")";
             add(new ContentColumn(new H1("You're invited"),
-                    new Paragraph("Set up a passkey for " + who + "."),
+                    new Paragraph("Create a passkey for " + who + ". After that you sign in "
+                            + LoginView.LIKE_UNLOCKING + "."),
                     new RegisterButton(token, invite),
-                    new LoginView.SecureContextHint()));
+                    new LoginView.InsecureConnectionWarning()));
         }
 
         /** Runs the registration ceremony against the invite-gated endpoints, then signs in. */

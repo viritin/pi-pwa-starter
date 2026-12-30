@@ -1,5 +1,6 @@
 package in.virit.passkey;
 
+import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.card.Card;
@@ -16,13 +17,13 @@ import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import org.vaadin.firitin.components.button.DefaultButton;
-import org.vaadin.firitin.util.style.LumoProps;
+import org.vaadin.firitin.util.style.VaadinCssProps;
 
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
- * Passwordless sign-in. Normally a single "Sign in with a passkey" button that
+ * Passwordless sign-in. Normally a single "Sign in" button that
  * lets the browser offer any passkey registered for this device (discoverable
  * credentials). Before the first passkey exists it doubles as the one-time setup
  * screen for enrolling the first administrator, and with open registration it
@@ -40,6 +41,9 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
     /** The query parameter naming the view to return to, set by {@link #rerouteToSignIn}. */
     private static final String CONTINUE = "continue";
 
+    /** How a passkey is used, in words that need no knowledge of passkeys; follows "sign in ...". */
+    static final String LIKE_UNLOCKING = "the same way you unlock your device: fingerprint, face or PIN";
+
     /** Shown while there is no administrator, otherwise null. */
     private SignUpCard firstAdmin;
 
@@ -49,9 +53,9 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
             firstAdmin = SignUpCard.firstAdmin(registration);
             add(firstAdmin);
         } else if (auth.openRegistration()) {
-            add(new SignInCard(platform), SignUpCard.open(registration));
+            add(new SignInCard(platform, true), SignUpCard.open(registration));
         } else {
-            add(new SignInCard(platform));
+            add(new SignInCard(platform, false));
         }
     }
 
@@ -113,12 +117,17 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
 
     /** The ordinary case: sign in with an existing passkey. */
     static class SignInCard extends Card {
-        SignInCard(PasskeyPlatform platform) {
+        /** @param openRegistration whether an account can be created on the same page */
+        SignInCard(PasskeyPlatform platform, boolean openRegistration) {
             setCardWidth(this);
-            add(new ContentColumn(new H1("Welcome back"),
-                    new Lead("Use the passkey you registered on this device."),
-                    new SignInButton(platform),
-                    new SecureContextHint()));
+            add(new ContentColumn(new H1("Sign in"),
+                    new Lead("Sign in with your passkey, " + LIKE_UNLOCKING + "."),
+                    new SignInButton(platform, openRegistration
+                            ? "Signing in didn't work. Try again, or create a new account below."
+                            : "Signing in didn't work. Try again. If your passkey is on a device "
+                            + "you no longer have, ask for a new invitation link."),
+                    new Footnote(openRegistration ? "" : "First time here? Ask for an invitation link."),
+                    new InsecureConnectionWarning()));
         }
 
         /** The line under the heading, close to it. */
@@ -130,9 +139,9 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
         }
 
         static class SignInButton extends DefaultButton {
-            SignInButton(PasskeyPlatform platform) {
-                super("Sign in with a passkey", e -> PasskeyClient.login(platform.endpoints()).whenComplete((ok, err) ->
-                        afterCeremony(Boolean.TRUE.equals(ok), "Sign-in failed or was cancelled.")));
+            SignInButton(PasskeyPlatform platform, String failureMessage) {
+                super("Sign in", e -> PasskeyClient.login(platform.endpoints()).whenComplete((ok, err) ->
+                        afterCeremony(Boolean.TRUE.equals(ok), failureMessage)));
                 setId("sign-in-passkey");
             }
         }
@@ -154,16 +163,17 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
 
         static SignUpCard firstAdmin(Registration registration) {
             return new SignUpCard("Set up sign-in",
-                    "No one is registered yet. Create the first administrator with a passkey "
-                            + "and the setup code from the log of the server.",
+                    "No one is registered yet. Enter the setup code from the log of the server and "
+                            + "create the first administrator. You will then sign in with a passkey, "
+                            + LIKE_UNLOCKING + ".",
                     "Administrator username", "Create administrator passkey", "first-admin", true,
                     name -> null, registration::setupCodeProblem, "Could not create the administrator passkey.");
         }
 
         static SignUpCard open(Registration registration) {
             return new SignUpCard("New here?",
-                    "Create an account with a passkey: pick a username, and your device "
-                            + "keeps the key. No password, no email.",
+                    "Pick a username and create a passkey. After that you sign in "
+                            + LIKE_UNLOCKING + ". No password, no email.",
                     "Username", "Create account", "sign-up", false,
                     registration::openRegistrationProblem, code -> null, "Could not create the account.");
         }
@@ -179,11 +189,13 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
             displayName.setVisible(firstAdmin);
             setupCode.setVisible(firstAdmin);
             setCardWidth(this);
-            // Under open registration the sign-in card above already says passkeys need HTTPS
-            var hint = new SecureContextHint();
-            hint.setVisible(firstAdmin);
-            add(new ContentColumn(new H1(title), new Paragraph(intro),
-                    setupCode, username, displayName, new CreateButton(createText, idPrefix + "-create"), hint));
+            var content = new ContentColumn(new H1(title), new Paragraph(intro),
+                    setupCode, username, displayName, new CreateButton(createText, idPrefix + "-create"));
+            if (firstAdmin) {
+                // Under open registration the sign-in card above already has it
+                content.add(new InsecureConnectionWarning());
+            }
+            add(content);
         }
 
         private void create() {
@@ -248,11 +260,34 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
         }
     }
 
-    /** A quiet reminder that passkeys need HTTPS (or localhost during development). */
-    static class SecureContextHint extends Paragraph {
-        SecureContextHint() {
-            super("Passkeys require a secure connection: HTTPS, or localhost while developing.");
-            getStyle().setFontSize(".8rem").setColor(LumoProps.SECONDARY_TEXT_COLOR.var()).setMarginBottom("0");
+    /** A quiet line at the bottom of a card; an empty one takes no room. */
+    static class Footnote extends Paragraph {
+        Footnote(String text) {
+            super(text);
+            setVisible(!text.isEmpty());
+            getStyle().setFontSize(".8rem").setColor(VaadinCssProps.TEXT_COLOR_SECONDARY.var()).setMarginBottom("0");
+        }
+    }
+
+    /**
+     * Tells when the page was opened without a secure connection, where browsers
+     * do not offer passkeys at all. Otherwise it is not shown: on HTTPS, and on
+     * localhost while developing.
+     */
+    static class InsecureConnectionWarning extends Paragraph {
+        InsecureConnectionWarning() {
+            super("This page was opened without a secure connection (HTTPS), so passkeys do not work here.");
+            setVisible(false);
+            // Lumo's colour for errors, or one that reads on light and dark where the theme is another
+            getStyle().setFontSize(".8rem").setColor("var(--lumo-error-text-color, #d0342c)").setMarginBottom("0");
+        }
+
+        @Override
+        protected void onAttach(AttachEvent attachEvent) {
+            super.onAttach(attachEvent);
+            // Asked through the page: a hidden component runs no JavaScript of its own
+            attachEvent.getUI().getPage().executeJs("return window.isSecureContext")
+                    .then(Boolean.class, secure -> setVisible(!secure));
         }
     }
 }

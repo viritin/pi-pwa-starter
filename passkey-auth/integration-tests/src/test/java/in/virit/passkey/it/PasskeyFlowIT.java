@@ -67,6 +67,10 @@ class PasskeyFlowIT {
             Page bob = newDevice();
             bob.navigate(app.at("login").toString());
             assertThat(bob.locator("#sign-in-passkey")).isVisible();
+            assertThat(bob.getByText("the same way you unlock your device")).isVisible();
+            assertThat(bob.getByText("First time here? Ask for an invitation link.")).isVisible();
+            // localhost counts as a secure connection
+            assertThat(bob.getByText("without a secure connection")).isHidden();
             assertEquals(400, status(bob, "/passkey/register-options?username=bob"));
 
             ada.navigate(app.at("users").toString());
@@ -126,7 +130,7 @@ class PasskeyFlowIT {
             assertMenu(bob, "Guestbook", "Sign in");
             menuItem(bob, "Sign in").click();
             bob.locator("#sign-in-passkey").click();
-            assertThat(bob.getByText("Sign-in failed or was cancelled.")).isVisible();
+            assertThat(bob.getByText("Signing in didn't work.")).isVisible();
         }
     }
 
@@ -163,6 +167,7 @@ class PasskeyFlowIT {
         try (var app = new DemoApp(platform, users, "passkey.open-registration=true")) {
             Page ada = newDevice();
             ada.navigate(app.at("login").toString());
+            assertThat(ada.getByText("First time here?")).isHidden();
             ada.locator("#sign-up-username input").fill("ada");
             // Signs up, and does not press the sign-in button on the same page
             ada.locator("#sign-up-username input").press("Enter");
