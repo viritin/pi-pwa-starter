@@ -14,6 +14,9 @@ import com.vaadin.flow.component.webshare.WebShare;
 import com.vaadin.flow.component.webshare.WebShareSupport;
 
 import java.time.Duration;
+import java.time.Instant;
+
+import static in.virit.passkey.Texts.text;
 
 /**
  * A button that mints a single-use registration link for a {@link User} and hands
@@ -28,7 +31,7 @@ public class InviteButton extends Button {
     public static final Duration DEFAULT_VALIDITY = Duration.ofDays(7);
 
     public InviteButton(User user, UserStore users, String appName) {
-        super("Invite link", VaadinIcon.SHARE.create());
+        super(text("invite.button"), VaadinIcon.SHARE.create());
         addClickListener(e -> offer(user, users, DEFAULT_VALIDITY, appName));
     }
 
@@ -42,22 +45,21 @@ public class InviteButton extends Button {
         // The absolute URL needs the browser's location; fetch it, then show the dialog.
         UI.getCurrent().getPage().fetchCurrentURL(url -> {
             String link = url.getProtocol() + "://" + url.getAuthority() + "/register?token=" + invite.token();
-            new InviteDialog(user.username(), link, validity, appName).open();
+            new InviteDialog(user.username(), link, invite.expiry(), appName).open();
         });
     }
 
     /** The link, a share button (armed for the user gesture) and a copy fallback. */
     private static class InviteDialog extends Dialog {
-        InviteDialog(String username, String link, Duration validity, String appName) {
-            setHeaderTitle("Registration link for " + username);
+        InviteDialog(String username, String link, Instant expiry, String appName) {
+            setHeaderTitle(text("invite.title", username));
             var field = new LinkField(link);
             add(new ContentColumn(
-                    new Paragraph("Send this single-use link to " + username
-                            + ". It expires in " + validity.toDays() + " days."),
+                    new Paragraph(text("invite.text", username, Texts.date(expiry))),
                     field));
             getFooter().add(new CopyButton(link, field),
                     new ShareButton(link, appName),
-                    new Button("Close", e -> close()));
+                    new Button(text("close"), e -> close()));
         }
 
         static class LinkField extends TextField {
@@ -71,13 +73,13 @@ public class InviteButton extends Button {
         /** Copies the link and says so; where the browser refuses, selects it for copying by hand. */
         static class CopyButton extends Button {
             CopyButton(String link, LinkField field) {
-                super("Copy", VaadinIcon.COPY.create());
+                super(text("invite.copy"), VaadinIcon.COPY.create());
                 Clipboard.onClick(this).writeText(link,
-                        copied -> Notification.show("Link copied"),
+                        copied -> Notification.show(text("invite.copied")),
                         error -> {
                             field.focus();
                             field.getElement().executeJs("this.inputElement.select()");
-                            Notification.show("The browser did not allow copying. Copy the selected link yourself.");
+                            Notification.show(text("invite.copy-refused"));
                         });
             }
         }
@@ -89,11 +91,11 @@ public class InviteButton extends Button {
          */
         static class ShareButton extends Button {
             ShareButton(String link, String appName) {
-                super("Share", VaadinIcon.SHARE.create());
+                super(text("invite.share"), VaadinIcon.SHARE.create());
                 addThemeVariants(ButtonVariant.LUMO_PRIMARY);
                 WebShare.onClick(this).share(ShareContent.create()
-                        .title(appName + " registration")
-                        .text("You've been invited to " + appName + ". Set up your passkey:")
+                        .title(Texts.text("invite.share.title", appName))
+                        .text(Texts.text("invite.share.text", appName))
                         .url(link));
                 bindVisible(WebShare.supportSignal().map(support -> support != WebShareSupport.UNSUPPORTED));
             }

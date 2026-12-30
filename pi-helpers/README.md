@@ -231,8 +231,8 @@ by default**, and configured with `starter.auth.*` in place of `passkey.*`:
 | Here | In the library |
 | --- | --- |
 | `starter.auth.enabled` (off unless set) | `passkey.enabled` |
-| `starter.auth.open-registration`, `.default-access`, `.roles`, `.max-users`, `.account-retention`, `.setup-code` | `passkey.` and the same |
+| `starter.auth.open-registration`, `.default-access`, `.roles`, `.max-users`, `.account-retention`, `.setup-code`, `.language` | `passkey.` and the same |
 | `starter.users-dir` (`~/.pipwa/users`) | `passkey.users-dir` |
-| `starter.app.name` | `passkey.app-name` |
+| `starter.app.name`, `starter.app.icon` | `passkey.app-name`, `passkey.app-icon` |
 
 Setup, access rules and roles are documented in [its README](../passkey-auth/README.md).

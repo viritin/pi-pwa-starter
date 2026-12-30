@@ -37,7 +37,7 @@ class RegistrationTest {
         registration.begin(named("eve"));
 
         assertTrue(registration.complete(named("ada"), credential("a")).isAdmin());
-        assertThrows(Registration.RefusedException.class, () -> registration.complete(named("eve"), credential("e")));
+        assertThrows(RefusedException.class, () -> registration.complete(named("eve"), credential("e")));
         assertTrue(users.find("eve").isEmpty());
     }
 
@@ -46,8 +46,8 @@ class RegistrationTest {
         var registration = registration(true, false);
         for (String wrong : new String[]{null, "", "ABCD-1235"}) {
             var request = new Registration.Request(null, "eve", null, wrong);
-            assertThrows(Registration.RefusedException.class, () -> registration.begin(request));
-            assertThrows(Registration.RefusedException.class, () -> registration.complete(request, credential("e")));
+            assertThrows(RefusedException.class, () -> registration.begin(request));
+            assertThrows(RefusedException.class, () -> registration.complete(request, credential("e")));
         }
         // As typed by hand
         assertEquals("ada", registration.begin(new Registration.Request(null, "ada", null, " abcd1234")).username());
@@ -62,7 +62,7 @@ class RegistrationTest {
 
         assertEquals("bob", registration.begin(asSomeoneElse).username());
         assertEquals("bob", registration.complete(asSomeoneElse, credential("b")).username());
-        assertThrows(Registration.RefusedException.class,
+        assertThrows(RefusedException.class,
                 () -> registration.complete(asSomeoneElse, credential("again")));
     }
 
@@ -70,14 +70,14 @@ class RegistrationTest {
     void aNameIsClaimedOnceWhateverItsCase() {
         var registration = registration(true, true);
         assertEquals(Set.of("user"), registration.complete(named("ada"), credential("a")).roles());
-        assertThrows(Registration.RefusedException.class, () -> registration.begin(named("ADA")));
+        assertThrows(RefusedException.class, () -> registration.begin(named("ADA")));
     }
 
     @Test
     void someNamesAreRefused() {
         var registration = registration(true, true);
         for (String name : new String[]{null, "", "../ada", "a b", "anonymousUser", "x".repeat(33)}) {
-            assertThrows(Registration.RefusedException.class, () -> registration.begin(named(name)), name);
+            assertThrows(RefusedException.class, () -> registration.begin(named(name)), name);
         }
     }
 
@@ -90,12 +90,12 @@ class RegistrationTest {
 
     @Test
     void nobodyRegistersWhenSignInIsOff() {
-        assertThrows(Registration.RefusedException.class, () -> registration(false, false).begin(named("ada")));
+        assertThrows(RefusedException.class, () -> registration(false, false).begin(named("ada")));
     }
 
     private Registration registration(boolean enabled, boolean open) {
         var settings = new PasskeySettings(enabled, open, 500, Optional.empty(),
-                ViewAccess.DefaultAccess.SIGNED_IN, List.of(), "Test", dir,
+                ViewAccess.DefaultAccess.SIGNED_IN, List.of(), Optional.empty(), Optional.empty(), Optional.empty(), dir,
                 "http://localhost", Optional.of("ABCD-1234"));
         return new Registration(new AuthConfig(settings, users), users);
     }

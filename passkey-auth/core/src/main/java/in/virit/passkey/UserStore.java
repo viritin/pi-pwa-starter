@@ -104,13 +104,13 @@ public class UserStore {
     /**
      * Changes an existing user's display name and roles, keeping the passkeys.
      *
-     * @throws IllegalStateException if the user is gone, or it would leave no administrator
+     * @throws RefusedException if the user is gone, or it would leave no administrator
      */
     public synchronized void updateProfile(String username, String displayName, Set<String> roles) {
         User user = find(username)
-                .orElseThrow(() -> new IllegalStateException("The user " + username + " no longer exists."));
+                .orElseThrow(() -> new RefusedException("users.gone", username));
         if (!roles.contains(User.ADMIN) && isOnlyAdmin(user)) {
-            throw new IllegalStateException(username + " is the only administrator.");
+            throw new RefusedException("users.only-admin", username);
         }
         save(user.withProfile(displayName, roles));
     }
@@ -165,11 +165,11 @@ public class UserStore {
     /**
      * Removes the user, their passkeys and any registration links to the account.
      *
-     * @throws IllegalStateException if this is the only administrator
+     * @throws RefusedException if this is the only administrator
      */
     public synchronized void delete(String username) {
         if (find(username).filter(this::isOnlyAdmin).isPresent()) {
-            throw new IllegalStateException(username + " is the only administrator.");
+            throw new RefusedException("users.only-admin", username);
         }
         invitesByToken.values().removeIf(invite -> {
             boolean theirs = invite.username().equals(username);

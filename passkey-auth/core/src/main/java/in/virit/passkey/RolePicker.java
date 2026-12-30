@@ -6,6 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import static in.virit.passkey.Texts.text;
+
 /**
  * Checkboxes for the roles a user can be given: administrator, and those the
  * application lists in {@code passkey.roles}. The {@code user} role that
@@ -16,10 +18,10 @@ class RolePicker extends CheckboxGroup<String> {
     private final List<String> assignable;
 
     RolePicker(List<String> assignable) {
-        super("Roles");
+        super(text("roles"));
         this.assignable = assignable;
         setItems(assignable);
-        setItemLabelGenerator(role -> role.equals(User.ADMIN) ? "Administrator" : role);
+        setItemLabelGenerator(role -> role.equals(User.ADMIN) ? text("roles.admin") : role);
     }
 
     /** Shows the user's roles; one no longer configured stays visible, so saving does not drop it silently. */
@@ -42,6 +44,6 @@ class RolePicker extends CheckboxGroup<String> {
     /** The only administrator has to stay one. */
     void lockAdministrator() {
         setItemEnabledProvider(role -> !role.equals(User.ADMIN));
-        setHelperText("The only administrator cannot give up the role.");
+        setHelperText(text("roles.only-admin"));
     }
 }

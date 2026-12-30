@@ -11,15 +11,13 @@ import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.UnorderedList;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Menu;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.PermitAll;
 
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
+
+import static in.virit.passkey.Texts.text;
 
 /**
  * The signed-in user's own details: who they are, their passkeys, when the
@@ -28,10 +26,7 @@ import java.util.Locale;
 @PermitAll
 @Route("account")
 @Menu(title = "My account", icon = "vaadin:user", order = 89)
-@PageTitle("My account")
-public class AccountView extends VerticalLayout {
-
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", Locale.ROOT);
+public class AccountView extends VerticalLayout implements HasDynamicTitle {
 
     private final UserStore users;
     private final PasskeyPlatform platform;
@@ -39,16 +34,12 @@ public class AccountView extends VerticalLayout {
     public AccountView(UserStore users, AccountExpiry expiry, PasskeyPlatform platform) {
         this.users = users;
         this.platform = platform;
-        add(new H1("My account"));
+        add(new H1(text("menu.account")));
         CurrentUser.get().flatMap(signedIn -> users.find(signedIn.username())).ifPresentOrElse(user -> add(
                 new ProfileCard(user),
                 new PasskeysCard(user),
                 new DeleteCard(user, expiry)),
-                () -> add(new Paragraph("This account no longer exists.")));
-    }
-
-    static String format(Instant instant) {
-        return DATE.format(instant.atZone(ZoneId.systemDefault()));
+                () -> add(new Paragraph(text("account.gone"))));
     }
 
     /** The username, and the display name when it says something more. */
@@ -66,16 +57,15 @@ public class AccountView extends VerticalLayout {
     /** The passkeys that can sign in to this account, with when each was created. */
     static class PasskeysCard extends Card {
         PasskeysCard(User user) {
-            setTitle("Passkeys");
+            setTitle(text("users.passkeys"));
             setWidthFull();
-            add(new Paragraph("The private key of a passkey never leaves your device or its password "
-                    + "manager; this server only keeps the public half."), new PasskeyList(user));
+            add(new Paragraph(text("account.passkeys.text")), new PasskeyList(user));
         }
 
         static class PasskeyList extends UnorderedList {
             PasskeyList(User user) {
                 user.credentials().forEach(c -> add(new ListItem(
-                        (c.label() == null ? "Passkey" : c.label()) + ", created " + format(c.createdAt()))));
+                        text("account.passkey", Texts.dateAndTime(c.createdAt())))));
             }
         }
     }
@@ -83,39 +73,45 @@ public class AccountView extends VerticalLayout {
     /** When the account goes on its own, and deleting it now. */
     class DeleteCard extends Card {
         DeleteCard(User user, AccountExpiry expiry) {
-            setTitle("Delete account");
+            setTitle(text("account.delete.title"));
             setWidthFull();
             if (users.isOnlyAdmin(user)) {
-                add(new Paragraph("You are the only administrator. Make someone else one before deleting this account."));
+                add(new Paragraph(text("account.delete.only-admin")));
                 return;
             }
             add(new Paragraph(expiry.expiresAt(user)
-                    .map(at -> "This account and its data are removed on " + format(at) + ". You can also delete it now.")
-                    .orElse("Deleting removes the account and its data from this server.")));
+                    .map(at -> text("account.delete.on", Texts.dateAndTime(at)))
+                    .orElseGet(() -> text("account.delete.text"))));
             add(new DeleteButton(user));
-            add(new Paragraph("The passkey stays in your device's password manager until you remove it there."));
+            add(new Paragraph(text("account.delete.keeps")));
         }
 
         class DeleteConfirmation extends ConfirmDialog {
             DeleteConfirmation(User user) {
-                super("Delete your account?",
-                        "Your account " + user.username() + " and its data are removed from this server.",
-                        "Delete", confirmed -> {
+                super(text("account.delete.confirm.title"),
+                        text("account.delete.confirm.text", user.username()),
+                        text("account.delete.confirm.button"), confirmed -> {
                     users.delete(user.username());
                     // Out through the platform's sign-out, which ends the sign-in too
                     CurrentUser.clear();
                     UI.getCurrent().getPage().setLocation(platform.endpoints().signOut());
                 });
                 setCancelable(true);
+                setCancelText(text("cancel"));
                 setConfirmButtonTheme("error primary");
             }
         }
 
         class DeleteButton extends Button {
             DeleteButton(User user) {
-                super("Delete my account", VaadinIcon.TRASH.create(), e -> new DeleteConfirmation(user).open());
+                super(text("account.delete.button"), VaadinIcon.TRASH.create(), e -> new DeleteConfirmation(user).open());
                 addThemeVariants(ButtonVariant.LUMO_ERROR);
             }
         }
+    }
+
+    @Override
+    public String getPageTitle() {
+        return text("menu.account");
     }
 }

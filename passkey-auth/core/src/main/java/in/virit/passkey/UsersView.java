@@ -16,18 +16,19 @@ import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.dom.Style;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Menu;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import jakarta.annotation.security.RolesAllowed;
 import org.vaadin.firitin.components.button.DefaultButton;
 import org.vaadin.firitin.layouts.HorizontalFloatLayout;
 import org.vaadin.firitin.util.ResizeObserver;
-import org.vaadin.firitin.util.style.LumoProps;
 import org.vaadin.firitin.util.style.VaadinCssProps;
 
 import java.util.List;
 import java.util.stream.Collectors;
+
+import static in.virit.passkey.Texts.text;
 
 /**
  * Administration of passkey users: who exists, handing out registration links for
@@ -37,8 +38,7 @@ import java.util.stream.Collectors;
 @RolesAllowed(User.ADMIN)
 @Route("users")
 @Menu(title = "Users", icon = "vaadin:users", order = 5)
-@PageTitle("Users")
-public class UsersView extends VerticalLayout {
+public class UsersView extends VerticalLayout implements HasDynamicTitle {
 
     private final UserStore users;
     private final AuthConfig auth;
@@ -51,11 +51,7 @@ public class UsersView extends VerticalLayout {
         this.appName = auth.appName();
         setSizeFull();
 
-        add(new H1("Users"));
-        if (auth.bootstrapMode()) {
-            add(new StatusBanner("No passkey has been registered yet. The first person to sign in "
-                    + "becomes the administrator."));
-        }
+        add(new H1(text("menu.users")));
         add(grid, new AddUserForm(), new LoginView.InsecureConnectionWarning());
         grid.refresh();
     }
@@ -69,14 +65,14 @@ public class UsersView extends VerticalLayout {
         boolean stillAdmin = CurrentUser.get().flatMap(me -> users.find(me.username()))
                 .map(User::isAdmin).orElse(false);
         if (!stillAdmin) {
-            Notification.show("You are no longer an administrator.");
+            Notification.show(text("users.not-admin"));
             return false;
         }
         try {
             change.run();
             return true;
         } catch (IllegalStateException refused) {
-            Notification.show(refused.getMessage());
+            Notification.show(refused.getLocalizedMessage());
             return false;
         } finally {
             grid.refresh();
@@ -93,11 +89,11 @@ public class UsersView extends VerticalLayout {
         private static final int COMPACT_BELOW_PX = 600;
 
         private final List<Column<User>> detailColumns = List.of(
-                addColumn(User::username).setHeader("Username").setAutoWidth(true),
-                addColumn(User::displayName).setHeader("Display name").setAutoWidth(true),
-                addColumn(UserGrid::roles).setHeader("Roles").setAutoWidth(true),
-                addColumn(UserGrid::passkeys).setHeader("Passkeys").setAutoWidth(true));
-        private final Column<User> summaryColumn = addComponentColumn(UserSummary::new).setHeader("User");
+                addColumn(User::username).setHeader(text("username")).setAutoWidth(true),
+                addColumn(User::displayName).setHeader(text("display-name")).setAutoWidth(true),
+                addColumn(UserGrid::roles).setHeader(text("roles")).setAutoWidth(true),
+                addColumn(UserGrid::passkeys).setHeader(text("users.passkeys")).setAutoWidth(true));
+        private final Column<User> summaryColumn = addComponentColumn(UserSummary::new).setHeader(text("users.user"));
 
         UserGrid() {
             super(User.class, false);
@@ -130,8 +126,7 @@ public class UsersView extends VerticalLayout {
                 var name = new Span(displayName == null || displayName.isBlank() || displayName.equals(user.username())
                         ? user.username() : displayName + " (" + user.username() + ")");
                 name.getStyle().setFontWeight(Style.FontWeight.BOLD);
-                var details = new Span(roles(user) + " · " + passkeys(user)
-                        + (passkeys(user) == 1 ? " passkey" : " passkeys"));
+                var details = new Span(roles(user) + " · " + text("users.passkey-count", passkeys(user)));
                 details.getStyle().setDisplay(Style.Display.BLOCK)
                         .setFontSize("0.875em")
                         .setColor(VaadinCssProps.TEXT_COLOR_SECONDARY.var());
@@ -151,7 +146,7 @@ public class UsersView extends VerticalLayout {
             EditButton(User user) {
                 super(VaadinIcon.EDIT.create(), e -> new EditUserDialog(user).open());
                 addThemeVariants(ButtonVariant.LUMO_TERTIARY);
-                setAriaLabel("Edit " + user.username());
+                setAriaLabel(text("users.edit", user.username()));
             }
         }
 
@@ -159,30 +154,30 @@ public class UsersView extends VerticalLayout {
             DeleteButton(User user) {
                 super(VaadinIcon.TRASH.create(), e -> change(() -> users.delete(user.username())));
                 addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_TERTIARY);
-                setAriaLabel("Delete " + user.username());
+                setAriaLabel(text("users.delete", user.username()));
             }
         }
     }
 
     /** Changing an existing user's display name and roles. */
     class EditUserDialog extends Dialog {
-        private final TextField displayName = new TextField("Display name");
+        private final TextField displayName = new TextField(text("display-name"));
         private final RolePicker roles = new RolePicker(auth.assignableRoles());
 
         EditUserDialog(User user) {
-            setHeaderTitle("Edit " + user.username());
+            setHeaderTitle(text("users.edit", user.username()));
             displayName.setValue(user.displayName() == null ? "" : user.displayName());
             roles.setRoles(user.roles());
             if (users.isOnlyAdmin(user)) {
                 roles.lockAdministrator();
             }
             add(new ContentColumn(displayName, roles));
-            getFooter().add(new Button("Cancel", e -> close()), new SaveButton(user));
+            getFooter().add(new Button(text("cancel"), e -> close()), new SaveButton(user));
         }
 
         class SaveButton extends DefaultButton {
             SaveButton(User user) {
-                super("Save", () -> {
+                super(text("save"), () -> {
                     if (change(() -> users.updateProfile(user.username(), displayName.getValue(), roles.getRoles()))) {
                         close();
                     }
@@ -191,22 +186,10 @@ public class UsersView extends VerticalLayout {
         }
     }
 
-    /** A short explanatory strip above the grid. */
-    static class StatusBanner extends Paragraph {
-        StatusBanner(String text) {
-            super(text);
-            getStyle()
-                    .setPadding(LumoProps.SPACE_S.var() + " " + LumoProps.SPACE_M.var())
-                    .setBackground(LumoProps.CONTRAST_5PCT.var())
-                    .setBorderRadius(LumoProps.BORDER_RADIUS_M.var())
-                    .setMargin("0");
-        }
-    }
-
     /** Create a new person and immediately offer their registration link. */
     class AddUserForm extends Card {
         private final UsernameField username = new UsernameField();
-        private final TextField displayName = new TextField("Display name");
+        private final TextField displayName = new TextField(text("display-name"));
         private final RolePicker roles = new RolePicker(auth.assignableRoles());
         private final CreateButton create = new CreateButton();
 
@@ -218,7 +201,7 @@ public class UsersView extends VerticalLayout {
         private void create() {
             String name = username.getName();
             if (users.taken(name)) {
-                Notification.show("A user named " + name + " already exists.");
+                Notification.show(text("users.exists", name));
                 return;
             }
             if (!change(() -> users.ensureUser(name, displayName.getValue(), roles.getRoles()))) {
@@ -235,7 +218,7 @@ public class UsersView extends VerticalLayout {
         /** Tells on each key press whether there is a name to create a user with. */
         class UsernameField extends TextField {
             UsernameField() {
-                super("Username");
+                super(text("username"));
                 setPattern("[a-zA-Z0-9._-]+");
                 setMaxLength(32);
                 setRequired(true);
@@ -251,9 +234,14 @@ public class UsersView extends VerticalLayout {
         /** Disabled until there is a username. */
         class CreateButton extends DefaultButton {
             CreateButton() {
-                super("Create user & invite link", AddUserForm.this::create);
+                super(text("users.create"), AddUserForm.this::create);
                 setEnabled(false);
             }
         }
+    }
+
+    @Override
+    public String getPageTitle() {
+        return text("menu.users");
     }
 }

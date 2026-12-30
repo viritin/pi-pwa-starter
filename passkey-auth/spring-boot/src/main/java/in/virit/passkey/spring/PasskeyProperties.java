@@ -24,13 +24,16 @@ public record PasskeyProperties(
         Duration accountRetention,
         @DefaultValue("signed-in") ViewAccess.DefaultAccess defaultAccess,
         @DefaultValue List<String> roles,
-        @DefaultValue("Vaadin application") String appName,
+        String appName,
+        String appIcon,
+        String language,
         @DefaultValue("passkey-users") Path usersDir,
         @DefaultValue("http://localhost:${server.port:8080}") String origin,
         String setupCode) {
 
     PasskeySettings settings() {
         return new PasskeySettings(enabled, openRegistration, maxUsers, Optional.ofNullable(accountRetention),
-                defaultAccess, roles, appName, usersDir, origin, Optional.ofNullable(setupCode));
+                defaultAccess, roles, Optional.ofNullable(appName), Optional.ofNullable(appIcon),
+                Optional.ofNullable(language), usersDir, origin, Optional.ofNullable(setupCode));
     }
 }

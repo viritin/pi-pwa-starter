@@ -59,13 +59,6 @@ public class Registration {
     public record Account(String username, String displayName) {
     }
 
-    /** Registration is not possible; the message can be shown to the visitor. */
-    public static class RefusedException extends RuntimeException {
-        RefusedException(String message) {
-            super(message);
-        }
-    }
-
     /**
      * The account to create a challenge for.
      *
@@ -89,7 +82,7 @@ public class Registration {
         if (!target.newAccount()) {
             users.ensureUser(target.username(), target.displayName(), target.roles());
         } else if (!users.createIfAbsent(target.username(), target.displayName(), target.roles())) {
-            throw new RefusedException("That username was just taken. Pick another.");
+            throw new RefusedException("username.taken");
         }
         users.addCredential(target.username(), credential);
         if (request.token() != null) {
@@ -105,11 +98,11 @@ public class Registration {
         }
         if (request.token() != null) {
             InviteToken invite = users.findInvite(request.token()).filter(InviteToken::valid)
-                    .orElseThrow(() -> new RefusedException("This registration link is invalid or has expired."));
+                    .orElseThrow(() -> new RefusedException("invitation.invalid.text"));
             // The account as it is now: its roles may have changed since the link was made
             return users.find(invite.username())
                     .map(user -> new Target(user.username(), user.displayName(), user.roles(), false))
-                    .orElseThrow(() -> new RefusedException("The account for this registration link no longer exists."));
+                    .orElseThrow(() -> new RefusedException("invitation.invalid.text"));
         }
         String username = request.username() == null ? "" : request.username().trim();
         if (auth.bootstrapMode()) {
@@ -130,33 +123,33 @@ public class Registration {
         }
     }
 
-    /** Why this setup code does not do, or null if it does; the setup form asks first, here it is enforced. */
+    /** Why this setup code does not do, or null if it does; the key of a text. The setup form asks first, here it is enforced. */
     String setupCodeProblem(String code) {
-        return auth.setupCode().matches(code) ? null : "Not the setup code. It is in the log of the server.";
+        return auth.setupCode().matches(code) ? null : "setup.wrong-code";
     }
 
     private static String nameProblem(String username) {
         if (username == null || !USERNAME.matcher(username).matches()) {
-            return "Use 1–32 letters, numbers, dots, dashes or underscores.";
+            return "username.invalid";
         }
-        return username.equalsIgnoreCase(RESERVED) ? "That username is reserved. Pick another." : null;
+        return username.equalsIgnoreCase(RESERVED) ? "username.reserved" : null;
     }
 
     /**
      * Why this username cannot be claimed under open registration right now, or
-     * null if it can. The sign-up form asks the same before starting the ceremony,
+     * null if it can; the key of a text. The sign-up form asks the same before starting the ceremony,
      * so the user sees the reason; here it is enforced.
      */
-    public String openRegistrationProblem(String username) {
+    String openRegistrationProblem(String username) {
         String problem = nameProblem(username);
         if (problem != null) {
             return problem;
         }
         if (users.taken(username)) {
-            return "That username is taken. Pick another.";
+            return "username.taken";
         }
         if (users.count() >= auth.maxUsers()) {
-            return "This demo has as many accounts as it can take right now. Try again later.";
+            return "accounts.full";
         }
         return null;
     }

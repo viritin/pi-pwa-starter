@@ -67,6 +67,9 @@ class PasskeyFlowIT {
             Page bob = newDevice();
             bob.navigate(app.at("login").toString());
             assertThat(bob.locator("#sign-in-passkey")).isVisible();
+            // The application's name and icon, from its settings
+            assertThat(bob.getByText("Guestbook", new Page.GetByTextOptions().setExact(true))).isVisible();
+            assertThat(bob.locator("vaadin-icon[icon='vaadin:book']")).isVisible();
             assertThat(bob.getByText("the same way you unlock your device")).isVisible();
             assertThat(bob.getByText("First time here? Ask for an invitation link.")).isVisible();
             // localhost counts as a secure connection
@@ -192,6 +195,43 @@ class PasskeyFlowIT {
         }
     }
 
+    /** The demos have no translations of their own, so the browser tells the language. */
+    @ParameterizedTest
+    @EnumSource
+    void thePagesAreInTheVisitorsLanguage(Platform platform, @TempDir Path users) throws Exception {
+        try (var app = new DemoApp(platform, users)) {
+            Page aino = newDevice("fi-FI");
+            aino.navigate(app.setupLink());
+            assertHeading(aino, "Kirjautumisen käyttöönotto");
+            assertThat(aino).hasTitle("Kirjaudu");
+            aino.locator("#first-admin-username input").fill("aino");
+            aino.locator("#first-admin-create").click();
+            assertMenu(aino, "Guestbook", "Members", "Käyttäjät", "Oma tili", "Kirjaudu ulos");
+            menuItem(aino, "Käyttäjät").click();
+            aino.getByLabel("Käyttäjätunnus").fill("ola");
+            aino.keyboard().press("Enter");
+            assertThat(aino.getByText("Lähetä tämä linkki käyttäjälle ola.")).isVisible();
+            String invitation = aino.locator("vaadin-dialog input[readonly]").inputValue();
+
+            Page ola = newDevice("nb-NO");
+            ola.navigate(invitation);
+            assertHeading(ola, "Du er invitert");
+        }
+        // The language of the server says nothing of the visitor; there is no Japanese
+        try (var app = new DemoApp(platform, users, "user.language=fi")) {
+            for (String language : new String[]{"en-GB", "ja-JP"}) {
+                Page visitor = newDevice(language);
+                visitor.navigate(app.at("login").toString());
+                assertHeading(visitor, "Sign in");
+            }
+        }
+        try (var app = new DemoApp(platform, users, "passkey.language=de")) {
+            Page visitor = newDevice("fi-FI");
+            visitor.navigate(app.at("login").toString());
+            assertHeading(visitor, "Anmelden");
+        }
+    }
+
     private static void registerFirstAdministrator(Page page, DemoApp app) throws Exception {
         page.navigate(app.setupLink());
         page.locator("#first-admin-username input").fill("ada");
@@ -237,7 +277,11 @@ class PasskeyFlowIT {
 
     /** A browser of its own, with an authenticator that agrees to everything. */
     private static Page newDevice() {
-        BrowserContext context = browser.newContext();
+        return newDevice("en-US");
+    }
+
+    private static Page newDevice(String language) {
+        BrowserContext context = browser.newContext(new Browser.NewContextOptions().setLocale(language));
         Page page = context.newPage();
         page.setDefaultTimeout(20_000);
         CDPSession cdp = context.newCDPSession(page);

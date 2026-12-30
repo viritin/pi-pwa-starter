@@ -42,9 +42,9 @@ public class MainLayout extends AppLayout implements AfterNavigationObserver {
                     .forEach(entry -> addItem(new Item(entry)));
         }
 
-        static class Item extends SideNavItem {
+        class Item extends SideNavItem {
             Item(MenuEntry entry) {
-                super(entry.title(), entry.menuClass(), new Icon(entry.icon().substring("vaadin:".length())));
+                super(access.menuText(entry.menuClass(), entry.title()), entry.menuClass(), new Icon(entry.icon().substring("vaadin:".length())));
             }
         }
     }

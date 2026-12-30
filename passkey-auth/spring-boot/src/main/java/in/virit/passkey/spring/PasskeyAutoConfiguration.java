@@ -8,12 +8,14 @@ import com.vaadin.flow.server.VaadinServiceInitListener;
 import com.vaadin.flow.spring.SpringSecurityAutoConfiguration;
 import in.virit.passkey.AccountExpiry;
 import in.virit.passkey.AccountView;
+import in.virit.passkey.AppHeader;
 import in.virit.passkey.AuthConfig;
 import in.virit.passkey.LoginView;
 import in.virit.passkey.LogoutView;
 import in.virit.passkey.PasskeyPlatform;
 import in.virit.passkey.RegisterView;
 import in.virit.passkey.Registration;
+import in.virit.passkey.SignInHeader;
 import in.virit.passkey.UserStore;
 import in.virit.passkey.UsersView;
 import in.virit.passkey.ViewAccess;
@@ -79,6 +81,12 @@ public class PasskeyAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean
+    SignInHeader passkeySignInHeader(PasskeyProperties properties) {
+        return new AppHeader(properties.settings());
+    }
+
+    @Bean
     PasskeyPlatform passkeyPlatform() {
         return new SpringPlatform();
     }
@@ -106,7 +114,7 @@ public class PasskeyAutoConfiguration {
                                     UserStore users, SignIns signIns, VaadinSetup vaadin) {
         var credentials = new StoredCredentials(users);
         return new PasskeySecurity(auth, registration, new RelyingParty(properties, credentials),
-                credentials, signIns, vaadin::service);
+                credentials, signIns, vaadin::service, properties.appIcon());
     }
 
     @Bean

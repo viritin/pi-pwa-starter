@@ -8,6 +8,7 @@ or **Spring Boot**. Add one dependency to get:
 - a **Users** view: invite people with a single-use link, give them roles, remove them
 - a **My account** view
 - access rules for views with the standard annotations
+- all of it in 13 languages
 
 There are no passwords to store, leak or reset, and no mail server, database or
 outside identity service to run. Users are kept as **plain JSON files**. It is meant for
@@ -103,7 +104,9 @@ The same on both platforms:
 | --- | --- | --- |
 | `passkey.origin` | `localhost` | The public address of the application. |
 | `passkey.users-dir` | `passkey-users` | Where users, passkeys and invitations are stored. |
-| `passkey.app-name` | `Vaadin application` | Shown in invitations and by the browser when it creates a passkey. |
+| `passkey.app-name` | – | The application's name: on the sign-in pages, in invitations, and in the browser when it creates a passkey. |
+| `passkey.app-icon` | – | The icon on the sign-in pages: an address such as `/images/logo.svg`, or one of Vaadin's icons, such as `vaadin:book`. |
+| `passkey.language` | – | Fixes the language of the library's texts, such as `fi`. See [Languages](#languages). |
 | `passkey.roles` | – | The application's own roles, comma separated, offered in **Users**. |
 | `passkey.default-access` | `signed-in` | Who may open a view without an access annotation: `signed-in` or `public`. |
 | `passkey.setup-code` | new at each start | A fixed setup code, for when the log is hard to read. Keep it secret, and make it long. |
@@ -114,6 +117,54 @@ The same on both platforms:
 
 On Quarkus these set up the WebAuthn extension too; its own `quarkus.webauthn.*` keys
 win where given.
+
+## The sign-in pages
+
+Set `passkey.app-name` and `passkey.app-icon` to show the application's name and icon
+above the sign-in and invitation cards. On Spring Boot the icon is let through without
+signing in.
+
+For anything else at the top of those pages, make a bean:
+
+```java
+@Component // on Quarkus @ApplicationScoped
+class Welcome implements SignInHeader {
+    @Override
+    public com.vaadin.flow.component.Component create() {
+        return new VerticalLayout(new Image("/images/logo.svg", "Acme"), new Span("For the staff of Acme"));
+    }
+}
+```
+
+It is shown in place of the name and icon. The pages are open to everyone; on Spring
+Boot, files it uses other than `passkey.app-icon` need a rule of their own.
+
+## Languages
+
+English, Danish, Dutch, Finnish, French, German, Icelandic, Italian, Norwegian (Bokmål),
+Polish, Portuguese, Spanish and Swedish.
+
+The library speaks the application's language when it has one: when it has translations
+(an `I18NProvider`), or has set the locale of the UI or session itself. Otherwise it goes
+by the browser. English is used when there is nothing better. To decide yourself, set
+`passkey.language` to a language, or to `ui` for always using the locale of the UI. That
+is needed when an application without an `I18NProvider` lets people pick a language, as
+picking the server's own cannot be told from not picking.
+
+**To change a text or add a language,** put `passkey-auth.properties` (English) or
+`passkey-auth_xx.properties` in the application's resources, in UTF-8, with only the
+lines that differ. The keys are in
+[messages.properties](core/src/main/resources/in/virit/passkey/messages.properties).
+
+**In the menu,** the titles of the library's views come from `@Menu`, in English. Ask for
+them in the visitor's language with
+`access.menuText(entry.menuClass(), entry.title())`, or with Viritin's `MainLayout`:
+
+```java
+@Override protected String getMenuText(Class<?> view, String defaultText) {
+    return access.menuText(view, defaultText);
+}
+```
 
 ## In the application
 

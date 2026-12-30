@@ -62,15 +62,18 @@ public class PasskeySecurity extends AbstractHttpConfigurer<PasskeySecurity, Htt
     private final StoredCredentials credentials;
     private final SignIns signIns;
     private final Supplier<VaadinService> vaadin;
+    private final String appIcon;
 
     PasskeySecurity(AuthConfig auth, Registration registration, RelyingParty relyingParty,
-                    StoredCredentials credentials, SignIns signIns, Supplier<VaadinService> vaadin) {
+                    StoredCredentials credentials, SignIns signIns, Supplier<VaadinService> vaadin,
+                    String appIcon) {
         this.auth = auth;
         this.registration = registration;
         this.relyingParty = relyingParty;
         this.credentials = credentials;
         this.signIns = signIns;
         this.vaadin = vaadin;
+        this.appIcon = appIcon;
     }
 
     @Override
@@ -88,7 +91,7 @@ public class PasskeySecurity extends AbstractHttpConfigurer<PasskeySecurity, Htt
         http.authorizeHttpRequests(requests -> requests
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(ceremony).permitAll()
-                .requestMatchers(this::isView).permitAll());
+                .requestMatchers(this::isView, this::isAppIcon).permitAll());
         http.logout(logout -> logout
                 .logoutRequestMatcher(new OrRequestMatcher(
                         paths.matcher(HttpMethod.POST, "/logout"), paths.matcher(HttpMethod.GET, SIGN_OUT)))
@@ -132,6 +135,12 @@ public class PasskeySecurity extends AbstractHttpConfigurer<PasskeySecurity, Htt
         var html = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
         html.setUseEquals(true);
         return html;
+    }
+
+    /** The icon on the sign-in page, which people see before signing in. */
+    private boolean isAppIcon(HttpServletRequest request) {
+        return HttpMethod.GET.matches(request.getMethod())
+                && request.getRequestURI().equals(request.getContextPath() + appIcon);
     }
 
     private boolean isView(HttpServletRequest request) {

@@ -7,7 +7,7 @@ import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 
@@ -15,6 +15,8 @@ import org.vaadin.firitin.components.button.DefaultButton;
 
 import java.util.List;
 import java.util.Optional;
+
+import static in.virit.passkey.Texts.text;
 
 /**
  * The page an invited user opens from their registration link
@@ -24,23 +26,22 @@ import java.util.Optional;
  */
 @AnonymousAllowed
 @Route(value = "register", autoLayout = false)
-@PageTitle("Register a passkey")
-public class RegisterView extends StandalonePage implements BeforeEnterObserver {
+public class RegisterView extends StandalonePage implements BeforeEnterObserver, HasDynamicTitle {
 
     private final UserStore users;
 
-    public RegisterView(UserStore users) {
+    public RegisterView(UserStore users, SignInHeader header) {
+        super(header);
         this.users = users;
     }
 
     @Override
     public void beforeEnter(BeforeEnterEvent event) {
-        removeAll();
         String token = event.getLocation().getQueryParameters().getParameters()
                 .getOrDefault("token", List.of()).stream().findFirst().orElse(null);
         Optional<InviteToken> invite = token == null ? Optional.empty()
                 : users.findInvite(token).filter(InviteToken::valid);
-        add(invite.map(i -> (Card) new InviteCard(token, i)).orElseGet(InvalidCard::new));
+        setCard(invite.map(i -> (Card) new InviteCard(token, i)).orElseGet(InvalidCard::new));
     }
 
     /** A valid invitation: show who it is for and enroll the passkey. */
@@ -49,9 +50,8 @@ public class RegisterView extends StandalonePage implements BeforeEnterObserver 
             LoginView.setCardWidth(this);
             var who = invite.displayName() == null || invite.displayName().isBlank()
                     ? invite.username() : invite.displayName() + " (" + invite.username() + ")";
-            add(new ContentColumn(new H1("You're invited"),
-                    new Paragraph("Create a passkey for " + who + ". After that you sign in "
-                            + LoginView.LIKE_UNLOCKING + "."),
+            add(new ContentColumn(new H1(text("invitation.title")),
+                    new Paragraph(text("invitation.intro", who)),
                     new RegisterButton(token, invite),
                     new LoginView.InsecureConnectionWarning()));
         }
@@ -59,7 +59,7 @@ public class RegisterView extends StandalonePage implements BeforeEnterObserver 
         /** Runs the registration ceremony against the invite-gated endpoints, then signs in. */
         static class RegisterButton extends DefaultButton {
             RegisterButton(String token, InviteToken invite) {
-                super("Create my passkey", e -> PasskeyClient.register(
+                super(text("invitation.button"), e -> PasskeyClient.register(
                                 Registration.OPTIONS_PATH + "/" + token,
                                 Registration.REGISTER_PATH + "/" + token,
                                 invite.username(), invite.displayName(), null)
@@ -69,7 +69,7 @@ public class RegisterView extends StandalonePage implements BeforeEnterObserver 
                                 if (Boolean.TRUE.equals(ok)) {
                                     ui.getPage().setLocation("/");
                                 } else {
-                                    Notification.show("Could not create your passkey. The link may have expired.",
+                                    Notification.show(text("invitation.failed"),
                                             6000, Notification.Position.MIDDLE);
                                 }
                             });
@@ -82,9 +82,13 @@ public class RegisterView extends StandalonePage implements BeforeEnterObserver 
     static class InvalidCard extends Card {
         InvalidCard() {
             LoginView.setCardWidth(this);
-            add(new H1("Link not valid"),
-                    new Paragraph("This registration link is invalid, has already been used or has expired. "
-                            + "Ask an administrator for a new one."));
+            add(new H1(text("invitation.invalid.title")),
+                    new Paragraph(text("invitation.invalid.text")));
         }
+    }
+
+    @Override
+    public String getPageTitle() {
+        return text("invitation.title");
     }
 }

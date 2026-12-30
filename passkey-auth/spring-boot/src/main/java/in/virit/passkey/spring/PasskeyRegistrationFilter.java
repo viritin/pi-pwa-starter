@@ -1,5 +1,6 @@
 package in.virit.passkey.spring;
 
+import in.virit.passkey.RefusedException;
 import in.virit.passkey.Registration;
 import in.virit.passkey.User;
 import jakarta.servlet.FilterChain;
@@ -84,7 +85,7 @@ class PasskeyRegistrationFilter extends OncePerRequestFilter {
             LOG.debug("Passkey registration refused", e);
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             response.setContentType("text/plain;charset=UTF-8");
-            response.getWriter().write(e instanceof Registration.RefusedException
+            response.getWriter().write(e instanceof RefusedException
                     ? e.getMessage() : "Registration failed.");
         }
     }

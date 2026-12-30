@@ -2,12 +2,15 @@ package in.virit.passkey.quarkus;
 
 import com.vaadin.flow.server.ServiceInitEvent;
 import in.virit.passkey.AccountExpiry;
+import in.virit.passkey.AppHeader;
 import in.virit.passkey.AuthConfig;
 import in.virit.passkey.PasskeyPlatform;
 import in.virit.passkey.Registration;
+import in.virit.passkey.SignInHeader;
 import in.virit.passkey.UserStore;
 import in.virit.passkey.ViewAccess;
 import io.quarkus.arc.Arc;
+import io.quarkus.arc.DefaultBean;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -49,6 +52,13 @@ public class PasskeyBeans {
     @Singleton
     AccountExpiry accountExpiry(AuthConfig auth, UserStore users) {
         return new AccountExpiry(auth, users);
+    }
+
+    @Produces
+    @Singleton
+    @DefaultBean
+    SignInHeader signInHeader(PasskeyConfig config) {
+        return new AppHeader(config.settings());
     }
 
     void stop(@Disposes AccountExpiry expiry) {

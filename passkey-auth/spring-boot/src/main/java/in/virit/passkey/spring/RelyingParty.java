@@ -32,7 +32,7 @@ class RelyingParty {
         // As browsers send it: no path, not even a slash
         this.origin = address.getScheme() + "://" + address.getAuthority();
         this.entity = PublicKeyCredentialRpEntity.builder()
-                .id(address.getHost()).name(properties.appName()).build();
+                .id(address.getHost()).name(properties.appName() == null ? address.getHost() : properties.appName()).build();
         this.credentials = credentials;
         this.operations = newOperations();
     }

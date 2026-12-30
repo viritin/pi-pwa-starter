@@ -11,8 +11,8 @@ import com.vaadin.flow.component.textfield.Autocomplete;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Menu;
-import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
@@ -21,6 +21,8 @@ import org.vaadin.firitin.util.style.VaadinCssProps;
 
 import java.util.function.Function;
 import java.util.regex.Pattern;
+
+import static in.virit.passkey.Texts.text;
 
 /**
  * Passwordless sign-in. Normally a single "Sign in" button that
@@ -32,8 +34,7 @@ import java.util.regex.Pattern;
 @AnonymousAllowed
 @Route(value = "login", autoLayout = false)
 @Menu(title = "Sign in", icon = "vaadin:sign-in", order = 90)
-@PageTitle("Sign in")
-public class LoginView extends StandalonePage implements BeforeEnterObserver {
+public class LoginView extends StandalonePage implements BeforeEnterObserver, HasDynamicTitle {
 
     /** Where to go once signed in: a path in this app, without the leading slash. */
     private static final Pattern RETURN_PATH = Pattern.compile("[A-Za-z0-9._~/-]*");
@@ -41,13 +42,11 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
     /** The query parameter naming the view to return to, set by {@link #rerouteToSignIn}. */
     private static final String CONTINUE = "continue";
 
-    /** How a passkey is used, in words that need no knowledge of passkeys; follows "sign in ...". */
-    static final String LIKE_UNLOCKING = "the same way you unlock your device: fingerprint, face or PIN";
-
     /** Shown while there is no administrator, otherwise null. */
     private SignUpCard firstAdmin;
 
-    public LoginView(AuthConfig auth, Registration registration, PasskeyPlatform platform) {
+    public LoginView(AuthConfig auth, Registration registration, PasskeyPlatform platform, SignInHeader header) {
+        super(header);
         if (auth.bootstrapMode()) {
             auth.announceSetup();
             firstAdmin = SignUpCard.firstAdmin(registration);
@@ -120,13 +119,11 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
         /** @param openRegistration whether an account can be created on the same page */
         SignInCard(PasskeyPlatform platform, boolean openRegistration) {
             setCardWidth(this);
-            add(new ContentColumn(new H1("Sign in"),
-                    new Lead("Sign in with your passkey, " + LIKE_UNLOCKING + "."),
-                    new SignInButton(platform, openRegistration
-                            ? "Signing in didn't work. Try again, or create a new account below."
-                            : "Signing in didn't work. Try again. If your passkey is on a device "
-                            + "you no longer have, ask for a new invitation link."),
-                    new Footnote(openRegistration ? "" : "First time here? Ask for an invitation link."),
+            add(new ContentColumn(new H1(text("sign-in.title")),
+                    new Lead(text("sign-in.intro")),
+                    new SignInButton(platform, text(openRegistration
+                            ? "sign-in.failed-open" : "sign-in.failed")),
+                    new Footnote(openRegistration ? "" : text("sign-in.no-account")),
                     new InsecureConnectionWarning()));
         }
 
@@ -140,7 +137,7 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
 
         static class SignInButton extends DefaultButton {
             SignInButton(PasskeyPlatform platform, String failureMessage) {
-                super("Sign in", e -> PasskeyClient.login(platform.endpoints()).whenComplete((ok, err) ->
+                super(text("sign-in.button"), e -> PasskeyClient.login(platform.endpoints()).whenComplete((ok, err) ->
                         afterCeremony(Boolean.TRUE.equals(ok), failureMessage)));
                 setId("sign-in-passkey");
             }
@@ -162,35 +159,29 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
         private final String failureMessage;
 
         static SignUpCard firstAdmin(Registration registration) {
-            return new SignUpCard("Set up sign-in",
-                    "No one is registered yet. Enter the setup code from the log of the server and "
-                            + "create the first administrator. You will then sign in with a passkey, "
-                            + LIKE_UNLOCKING + ".",
-                    "Administrator username", "Create administrator passkey", "first-admin", true,
-                    name -> null, registration::setupCodeProblem, "Could not create the administrator passkey.");
+            return new SignUpCard("setup", text("setup.username"), "first-admin", true,
+                    name -> null, registration::setupCodeProblem);
         }
 
         static SignUpCard open(Registration registration) {
-            return new SignUpCard("New here?",
-                    "Pick a username and create a passkey. After that you sign in "
-                            + LIKE_UNLOCKING + ". No password, no email.",
-                    "Username", "Create account", "sign-up", false,
-                    registration::openRegistrationProblem, code -> null, "Could not create the account.");
+            return new SignUpCard("sign-up", text("username"), "sign-up", false,
+                    registration::openRegistrationProblem, code -> null);
         }
 
-        private SignUpCard(String title, String intro, String usernameLabel, String createText, String idPrefix,
+        /** @param texts what the keys of this card's texts start with */
+        private SignUpCard(String texts, String usernameLabel, String idPrefix,
                            boolean firstAdmin, Function<String, String> problem,
-                           Function<String, String> setupCodeProblem, String failureMessage) {
+                           Function<String, String> setupCodeProblem) {
             this.problem = problem;
             this.setupCodeProblem = setupCodeProblem;
-            this.failureMessage = failureMessage;
+            this.failureMessage = text(texts + ".failed");
             username = new UsernameField(usernameLabel, idPrefix + "-username");
             displayName = new DisplayNameField();
             displayName.setVisible(firstAdmin);
             setupCode.setVisible(firstAdmin);
             setCardWidth(this);
-            var content = new ContentColumn(new H1(title), new Paragraph(intro),
-                    setupCode, username, displayName, new CreateButton(createText, idPrefix + "-create"));
+            var content = new ContentColumn(new H1(text(texts + ".title")), new Paragraph(text(texts + ".intro")),
+                    setupCode, username, displayName, new CreateButton(text(texts + ".button"), idPrefix + "-create"));
             if (firstAdmin) {
                 // Under open registration the sign-in card above already has it
                 content.add(new InsecureConnectionWarning());
@@ -207,13 +198,13 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
             // Ask the server's rules first, so a taken name says so instead of failing the ceremony
             String reason = problem.apply(user);
             if (reason != null) {
-                username.setErrorMessage(reason);
+                username.setErrorMessage(text(reason));
                 username.setInvalid(true);
                 return;
             }
             String codeProblem = setupCodeProblem.apply(setupCode.getValue());
             if (codeProblem != null) {
-                setupCode.setErrorMessage(codeProblem);
+                setupCode.setErrorMessage(text(codeProblem));
                 setupCode.setInvalid(true);
                 return;
             }
@@ -225,7 +216,7 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
 
         static class SetupCodeField extends TextField {
             SetupCodeField() {
-                super("Setup code");
+                super(text("setup.code"));
                 setId("first-admin-setup-code");
                 setAutocomplete(Autocomplete.OFF);
                 setRequired(true);
@@ -235,7 +226,7 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
 
         static class DisplayNameField extends TextField {
             DisplayNameField() {
-                super("Display name");
+                super(text("display-name"));
                 setWidthFull();
             }
         }
@@ -244,7 +235,7 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
             UsernameField(String label, String id) {
                 super(label);
                 setId(id);
-                setHelperText("Letters, numbers, dot, dash and underscore.");
+                setHelperText(text("username.help"));
                 setPattern("[a-zA-Z0-9._-]+");
                 setMaxLength(32);
                 setRequired(true);
@@ -276,7 +267,7 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
      */
     static class InsecureConnectionWarning extends Paragraph {
         InsecureConnectionWarning() {
-            super("This page was opened without a secure connection (HTTPS), so passkeys do not work here.");
+            super(text("insecure"));
             setVisible(false);
             // Lumo's colour for errors, or one that reads on light and dark where the theme is another
             getStyle().setFontSize(".8rem").setColor("var(--lumo-error-text-color, #d0342c)").setMarginBottom("0");
@@ -289,5 +280,10 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver {
             attachEvent.getUI().getPage().executeJs("return window.isSecureContext")
                     .then(Boolean.class, secure -> setVisible(!secure));
         }
+    }
+
+    @Override
+    public String getPageTitle() {
+        return text("menu.sign-in");
     }
 }

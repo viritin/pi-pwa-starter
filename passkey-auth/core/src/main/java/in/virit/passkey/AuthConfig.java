@@ -1,5 +1,6 @@
 package in.virit.passkey;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -45,8 +46,14 @@ public class AuthConfig {
                 .distinct().toList();
     }
 
+    /** What to call the application: its name, or else the host it is at. */
     public String appName() {
-        return settings.appName();
+        return settings.appName().orElseGet(() -> URI.create(settings.origin()).getHost());
+    }
+
+    /** The configured language of this library's texts, or null. */
+    String language() {
+        return settings.language().orElse(null);
     }
 
     public int maxUsers() {

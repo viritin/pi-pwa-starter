@@ -1,6 +1,7 @@
 package in.virit.passkey.quarkus;
 
 import in.virit.passkey.Credential;
+import in.virit.passkey.RefusedException;
 import in.virit.passkey.Registration;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.InjectableContext.ContextState;
@@ -97,6 +98,6 @@ public class PasskeyRoutes {
     private static void refuse(RoutingContext ctx, Throwable error) {
         LOG.debug("Passkey registration refused", error);
         ctx.response().setStatusCode(400).putHeader(HttpHeaders.CONTENT_TYPE, "text/plain;charset=UTF-8")
-                .end(error instanceof Registration.RefusedException ? error.getMessage() : "Registration failed.");
+                .end(error instanceof RefusedException ? error.getMessage() : "Registration failed.");
     }
 }

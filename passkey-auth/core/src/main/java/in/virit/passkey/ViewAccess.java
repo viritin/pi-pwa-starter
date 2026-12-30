@@ -49,7 +49,10 @@ public class ViewAccess {
 
     /** Starts guarding the application's UIs; called by the platform when Vaadin starts. */
     public void install(ServiceInitEvent event) {
-        event.getSource().addUIInitListener(init -> init.getUI().addBeforeEnterListener(this::beforeEnter));
+        event.getSource().addUIInitListener(init -> {
+            Texts.init(init.getUI(), auth.language());
+            init.getUI().addBeforeEnterListener(this::beforeEnter);
+        });
     }
 
     private void beforeEnter(BeforeEnterEvent event) {
@@ -127,6 +130,16 @@ public class ViewAccess {
             return auth.authEnabled() && CurrentUser.get().isPresent();
         }
         return allowed(view);
+    }
+
+    /**
+     * What a view is called in the menu: this library's views in the visitor's
+     * language, any other as given.
+     */
+    public String menuText(Class<?> view, String defaultText) {
+        String key = view == LoginView.class ? "menu.sign-in" : view == LogoutView.class ? "menu.sign-out"
+                : view == UsersView.class ? "menu.users" : view == AccountView.class ? "menu.account" : null;
+        return key == null ? defaultText : Texts.text(key);
     }
 
     private static boolean needsAccounts(Class<?> view) {

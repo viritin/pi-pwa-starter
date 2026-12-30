@@ -36,8 +36,14 @@ class PasskeyConfig {
     @ConfigProperty(name = "passkey.roles")
     Optional<List<String>> roles;
 
-    @ConfigProperty(name = "passkey.app-name", defaultValue = "Vaadin application")
-    String appName;
+    @ConfigProperty(name = "passkey.app-name")
+    Optional<String> appName;
+
+    @ConfigProperty(name = "passkey.app-icon")
+    Optional<String> appIcon;
+
+    @ConfigProperty(name = "passkey.language")
+    Optional<String> language;
 
     @ConfigProperty(name = "passkey.users-dir", defaultValue = "passkey-users")
     Path usersDir;
@@ -53,7 +59,7 @@ class PasskeyConfig {
 
     PasskeySettings settings() {
         return new PasskeySettings(enabled, openRegistration, maxUsers, accountRetention, defaultAccess,
-                roles.orElseGet(List::of), appName, usersDir,
+                roles.orElseGet(List::of), appName, appIcon, language, usersDir,
                 origins.map(List::getFirst).orElse("http://localhost:" + port), setupCode);
     }
 }
