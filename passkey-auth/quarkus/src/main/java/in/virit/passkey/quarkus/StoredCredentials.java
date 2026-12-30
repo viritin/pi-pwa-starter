@@ -1,6 +1,7 @@
 package in.virit.passkey.quarkus;
 
 import in.virit.passkey.Credential;
+import in.virit.passkey.UnknownPasskeyException;
 import in.virit.passkey.UserStore;
 import io.quarkus.security.webauthn.WebAuthnCredentialRecord;
 import io.quarkus.security.webauthn.WebAuthnCredentialRecord.RequiredPersistedData;
@@ -39,7 +40,7 @@ public class StoredCredentials implements WebAuthnUserProvider {
     public Uni<WebAuthnCredentialRecord> findByCredentialId(String credentialId) {
         return Uni.createFrom().item(() -> users.findByCredentialId(credentialId)
                 .map(located -> record(located.username(), located.credential()))
-                .orElse(null));
+                .orElseThrow(UnknownPasskeyException::new));
     }
 
     @Override

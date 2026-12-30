@@ -120,8 +120,9 @@ public class LoginView extends StandalonePage implements BeforeEnterObserver, Ha
 
         static class SignInButton extends DefaultButton {
             SignInButton(PasskeyPlatform platform, String failureMessage) {
-                super(text("sign-in.button"), e -> PasskeyClient.login(platform.endpoints()).whenComplete((ok, err) ->
-                        afterCeremony(Boolean.TRUE.equals(ok), failureMessage)));
+                super(text("sign-in.button"), e -> PasskeyClient.login(platform.endpoints()).whenComplete((result, err) ->
+                        afterCeremony(result == PasskeyClient.SignIn.OK,
+                                result == PasskeyClient.SignIn.UNKNOWN_PASSKEY ? text("sign-in.unknown") : failureMessage)));
                 setId("sign-in-passkey");
                 setWidthFull();
             }

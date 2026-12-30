@@ -113,7 +113,7 @@ public class PasskeyAutoConfiguration {
     PasskeySecurity passkeySecurity(PasskeyProperties properties, AuthConfig auth, Registration registration,
                                     UserStore users, SignIns signIns, VaadinSetup vaadin) {
         var credentials = new StoredCredentials(users);
-        return new PasskeySecurity(auth, registration, new RelyingParty(properties, credentials),
+        return new PasskeySecurity(auth, registration, new RelyingParty(properties, credentials, new StoredCredentials.ForSignIn(users)),
                 credentials, signIns, vaadin::service, properties.appIcon());
     }
 

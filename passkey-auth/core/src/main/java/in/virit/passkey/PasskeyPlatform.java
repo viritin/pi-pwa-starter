@@ -28,6 +28,7 @@ public interface PasskeyPlatform {
     /**
      * Where the browser signs in and out.
      *
+     * @param signIn              answers 404 to a passkey nobody here has, see {@link UnknownPasskeyException}
      * @param signInOptionsMethod {@code GET} or {@code POST}
      * @param signOut             opened as a page; ends the sign-in and goes to the front page
      */

@@ -32,7 +32,8 @@ final class PasskeyClient {
             const send = async (path, options) => {
                 const response = await fetch(path, options);
                 if (!response.ok) {
-                    throw new Error(response.status + ' ' + await response.text());
+                    throw Object.assign(new Error(response.status + ' ' + await response.text()),
+                            {status: response.status});
                 }
                 return response;
             };
@@ -46,9 +47,14 @@ final class PasskeyClient {
             });
             """;
 
+    /** How signing in went; the names are what the script below returns. */
+    enum SignIn {
+        OK, FAILED, UNKNOWN_PASSKEY
+    }
+
     /** Discoverable (usernameless) sign-in: the browser offers the passkeys it has for this site. */
-    static CompletableFuture<Boolean> login(PasskeyPlatform.Endpoints endpoints) {
-        return computeBoolean(HELPERS + """
+    static CompletableFuture<SignIn> login(PasskeyPlatform.Endpoints endpoints) {
+        return compute(String.class, HELPERS + """
                 try {
                     const options = await (await send($0, {method: $1})).json();
                     options.challenge = bytes(options.challenge);
@@ -61,15 +67,19 @@ final class PasskeyClient {
                         signature: text(answer.signature),
                         userHandle: answer.userHandle ? text(answer.userHandle) : null
                     });
-                    return true;
-                } catch (e) { console.warn('passkey sign-in failed', e); return false; }
-                """, endpoints.signInOptions(), endpoints.signInOptionsMethod(), endpoints.signIn());
+                    return 'OK';
+                } catch (e) {
+                    console.warn('passkey sign-in failed', e);
+                    return e.status === 404 ? 'UNKNOWN_PASSKEY' : 'FAILED';
+                }
+                """, endpoints.signInOptions(), endpoints.signInOptionsMethod(), endpoints.signIn())
+                .thenApply(SignIn::valueOf);
     }
 
     /** Creates a passkey and registers it through the endpoints guarded by {@link Registration}. */
     static CompletableFuture<Boolean> register(String optionsPath, String registerPath,
                                                String username, String displayName, String setupCode) {
-        return computeBoolean(HELPERS + """
+        return compute(Boolean.class, HELPERS + """
                 try {
                     const headers = $4 ? {[$5]: $4} : {};
                     const who = new URLSearchParams({username: $2, displayName: $3 || ''});
@@ -89,18 +99,18 @@ final class PasskeyClient {
     }
 
     /**
-     * Runs an {@code async} JS body in the browser and completes with the boolean
+     * Runs an {@code async} JS body in the browser and completes with what
      * it returns. The body is wrapped in an async function so it can {@code await};
      * Flow settles the returned promise and marshals the result.
      */
-    private static CompletableFuture<Boolean> computeBoolean(String asyncBody, Object... args) {
-        CompletableFuture<Boolean> result = new CompletableFuture<>();
+    private static <T> CompletableFuture<T> compute(Class<T> type, String asyncBody, Object... args) {
+        CompletableFuture<T> result = new CompletableFuture<>();
         UI.getCurrent().getElement().executeJs("""
                 return (async () => {
                 %s
                 })();
                 """.formatted(asyncBody), args)
-                .then(Boolean.class, result::complete,
+                .then(type, result::complete,
                         error -> result.completeExceptionally(new RuntimeException(error)));
         return result;
     }

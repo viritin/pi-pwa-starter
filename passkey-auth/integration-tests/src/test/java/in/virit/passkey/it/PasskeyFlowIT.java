@@ -19,6 +19,7 @@ import java.nio.file.Path;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -133,7 +134,7 @@ class PasskeyFlowIT {
             assertMenu(bob, "Guestbook", "Sign in");
             menuItem(bob, "Sign in").click();
             bob.locator("#sign-in-passkey").click();
-            assertThat(bob.getByText("Signing in didn't work.")).isVisible();
+            assertThat(bob.getByText("There is no account here for that passkey.")).isVisible();
         }
     }
 
@@ -229,6 +230,25 @@ class PasskeyFlowIT {
             Page visitor = newDevice("fi-FI");
             visitor.navigate(app.at("login").toString());
             assertHeading(visitor, "Anmelden");
+        }
+    }
+
+    /** On localhost the browser offers the passkeys of all applications there. */
+    @ParameterizedTest
+    @EnumSource
+    void aPasskeyOfAnotherApplicationIsRefusedInWords(Platform platform, @TempDir Path users) throws Exception {
+        Page visitor = newDevice();
+        try (var other = new DemoApp(platform, users.resolve("other"))) {
+            registerFirstAdministrator(visitor, other);
+        }
+        try (var app = new DemoApp(platform, users.resolve("this"))) {
+            registerFirstAdministrator(newDevice(), app);
+            visitor.navigate(app.at("login").toString());
+            visitor.locator("#sign-in-passkey").click();
+            assertThat(visitor.getByText("There is no account here for that passkey.")).isVisible();
+            String log = app.log();
+            assertTrue(log.contains("Sign-in refused: There is no account here"), log);
+            assertFalse(log.contains("ERROR"), log);
         }
     }
 

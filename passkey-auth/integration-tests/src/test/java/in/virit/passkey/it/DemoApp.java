@@ -54,6 +54,10 @@ class DemoApp implements AutoCloseable {
         return address.resolve(path);
     }
 
+    String log() throws IOException {
+        return Files.readString(log);
+    }
+
     /** The link for registering the first administrator, as someone reading the log finds it. */
     String setupLink() throws Exception {
         Instant deadline = Instant.now().plus(Duration.ofSeconds(10));

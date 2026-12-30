@@ -22,8 +22,9 @@ class RelyingParty {
     private final PublicKeyCredentialRpEntity entity;
     private final StoredCredentials credentials;
     private final WebAuthnRelyingPartyOperations operations;
+    private final WebAuthnRelyingPartyOperations signIn;
 
-    RelyingParty(PasskeyProperties properties, StoredCredentials credentials) {
+    RelyingParty(PasskeyProperties properties, StoredCredentials credentials, StoredCredentials forSignIn) {
         URI address = URI.create(properties.origin());
         if (address.getHost() == null) {
             throw new IllegalArgumentException("passkey.origin must be an address such as https://app.example.org, not "
@@ -34,15 +35,21 @@ class RelyingParty {
         this.entity = PublicKeyCredentialRpEntity.builder()
                 .id(address.getHost()).name(properties.appName() == null ? address.getHost() : properties.appName()).build();
         this.credentials = credentials;
-        this.operations = newOperations();
+        this.operations = newOperations(credentials);
+        this.signIn = newOperations(forSignIn);
     }
 
-    private Webauthn4JRelyingPartyOperations newOperations() {
+    private Webauthn4JRelyingPartyOperations newOperations(StoredCredentials credentials) {
         return new Webauthn4JRelyingPartyOperations(credentials.entities(), credentials, entity, Set.of(origin));
     }
 
+    /** For registering. */
     WebAuthnRelyingPartyOperations operations() {
         return operations;
+    }
+
+    WebAuthnRelyingPartyOperations signIn() {
+        return signIn;
     }
 
     /**
@@ -51,7 +58,7 @@ class RelyingParty {
      * {@link in.virit.passkey.Registration} let in; nobody gets signed in by this.
      */
     PublicKeyCredentialCreationOptions creationOptions(Account account) {
-        var forAccount = newOperations();
+        var forAccount = newOperations(credentials);
         forAccount.setCustomizeCreationOptions(options -> options
                 // A random id for the authenticator to keep, which tells nothing about the person
                 .user(ImmutablePublicKeyCredentialUserEntity.builder()

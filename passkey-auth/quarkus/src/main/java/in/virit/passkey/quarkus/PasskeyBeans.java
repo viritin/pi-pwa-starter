@@ -78,7 +78,7 @@ public class PasskeyBeans {
     public static class QuarkusPlatform implements PasskeyPlatform {
 
         private static final Endpoints ENDPOINTS = new Endpoints("/q/webauthn/login-options-challenge", "GET",
-                "/q/webauthn/login", "/q/webauthn/logout");
+                PasskeyRoutes.SIGN_IN_PATH, "/q/webauthn/logout");
 
         /** Known on a real HTTP request only, not over the websocket of {@code @Push}. */
         @Override

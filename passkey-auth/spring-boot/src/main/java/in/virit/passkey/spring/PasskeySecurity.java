@@ -5,8 +5,12 @@ import com.vaadin.flow.spring.security.UidlRedirectStrategy;
 import com.vaadin.flow.spring.security.VaadinSecurityConfigurer;
 import in.virit.passkey.AuthConfig;
 import in.virit.passkey.Registration;
+import in.virit.passkey.UnknownPasskeyException;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -31,6 +35,7 @@ import org.springframework.security.web.webauthn.authentication.PublicKeyCredent
 import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter;
 import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationProvider;
 
+import java.io.IOException;
 import java.util.function.Supplier;
 
 /**
@@ -51,6 +56,8 @@ import java.util.function.Supplier;
  * sign-in, unless the application says otherwise.
  */
 public class PasskeySecurity extends AbstractHttpConfigurer<PasskeySecurity, HttpSecurity> {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PasskeySecurity.class);
 
     static final String SIGN_IN_OPTIONS = "/webauthn/authenticate/options";
     static final String SIGN_IN = "/login/webauthn";
@@ -114,11 +121,12 @@ public class PasskeySecurity extends AbstractHttpConfigurer<PasskeySecurity, Htt
         http.addFilterAfter(signIns, SecurityContextHolderFilter.class);
         http.addFilterAfter(new PasskeyRegistrationFilter(registration, relyingParty, credentials, signIns),
                 LogoutFilter.class);
-        http.addFilterBefore(new PublicKeyCredentialRequestOptionsFilter(relyingParty.operations()),
+        http.addFilterBefore(new PublicKeyCredentialRequestOptionsFilter(relyingParty.signIn()),
                 AuthorizationFilter.class);
         var signIn = new WebAuthnAuthenticationFilter();
         signIn.setAuthenticationManager(new ProviderManager(
-                new WebAuthnAuthenticationProvider(relyingParty.operations(), signIns)));
+                new WebAuthnAuthenticationProvider(relyingParty.signIn(), signIns)));
+        signIn.setAuthenticationFailureHandler((request, response, failure) -> refuseSignIn(response, failure));
         signIn.setSessionAuthenticationStrategy(new ChangeSessionIdAuthenticationStrategy());
         http.addFilterBefore(signIn, BasicAuthenticationFilter.class);
     }
@@ -129,6 +137,19 @@ public class PasskeySecurity extends AbstractHttpConfigurer<PasskeySecurity, Htt
         handler.setDefaultTargetUrl("/");
         handler.setRedirectStrategy(new UidlRedirectStrategy());
         return handler;
+    }
+
+    private static void refuseSignIn(HttpServletResponse response, Exception failure) throws IOException {
+        boolean unknown = failure.getCause() instanceof UnknownPasskeyException;
+        if (unknown) {
+            LOG.info("Sign-in refused: {}", failure.getMessage());
+        } else {
+            LOG.warn("Sign-in refused: {}", failure.getMessage());
+            LOG.debug("Sign-in refused", failure);
+        }
+        response.setStatus(unknown ? HttpServletResponse.SC_NOT_FOUND : HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("text/plain;charset=UTF-8");
+        response.getWriter().write(unknown ? failure.getMessage() : "Signing in failed.");
     }
 
     private static RequestMatcher htmlPage() {

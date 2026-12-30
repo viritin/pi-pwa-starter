@@ -4,6 +4,7 @@ import com.webauthn4j.converter.util.ObjectConverter;
 import com.webauthn4j.data.attestation.AttestationObject;
 import com.webauthn4j.data.attestation.authenticator.AttestedCredentialData;
 import in.virit.passkey.Credential;
+import in.virit.passkey.UnknownPasskeyException;
 import in.virit.passkey.UserStore;
 import org.springframework.security.web.webauthn.api.Bytes;
 import org.springframework.security.web.webauthn.api.CredentialRecord;
@@ -129,6 +130,23 @@ class StoredCredentials implements UserCredentialRepository {
         @Override
         public void delete(Bytes id) {
             throw new UnsupportedOperationException("Users are removed through UserStore");
+        }
+    }
+
+    /** For signing in, where a passkey that nobody has is told apart from other failures. */
+    static class ForSignIn extends StoredCredentials {
+
+        ForSignIn(UserStore users) {
+            super(users);
+        }
+
+        @Override
+        public CredentialRecord findByCredentialId(Bytes credentialId) {
+            CredentialRecord found = super.findByCredentialId(credentialId);
+            if (found == null) {
+                throw new UnknownPasskeyException();
+            }
+            return found;
         }
     }
 }

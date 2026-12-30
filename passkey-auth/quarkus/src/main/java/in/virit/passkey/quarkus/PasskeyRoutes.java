@@ -3,6 +3,8 @@ package in.virit.passkey.quarkus;
 import in.virit.passkey.Credential;
 import in.virit.passkey.RefusedException;
 import in.virit.passkey.Registration;
+import in.virit.passkey.UnknownPasskeyException;
+import in.virit.passkey.UserStore;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.InjectableContext.ContextState;
 import io.quarkus.arc.ManagedContext;
@@ -25,13 +27,15 @@ import java.util.Base64;
 import java.util.function.Supplier;
 
 /**
- * The registration endpoints, open only to those {@link Registration} lets in. The
- * extension's built-in register endpoint stays disabled because it would let anyone
- * register any username. Signing in needs no such gate, so that one uses the
- * built-in {@code /q/webauthn/login} endpoint.
+ * The endpoints for registering, open only to those {@link Registration} lets in,
+ * and for signing in. The extension's built-in ones stay disabled: its registration
+ * would let anyone register any username, and its sign-in takes a passkey it does
+ * not know for an internal error.
  */
 @ApplicationScoped
 public class PasskeyRoutes {
+
+    static final String SIGN_IN_PATH = "/passkey/sign-in";
 
     private static final Logger LOG = Logger.getLogger(PasskeyRoutes.class);
 
@@ -39,8 +43,11 @@ public class PasskeyRoutes {
     WebAuthnSecurity security;
     @Inject
     Registration registration;
+    @Inject
+    UserStore users;
 
     void routes(@Observes Router router) {
+        router.post(SIGN_IN_PATH).handler(BodyHandler.create()).handler(this::signIn);
         router.get(Registration.OPTIONS_PATH).handler(this::options);
         router.get(Registration.OPTIONS_PATH + "/:token").handler(this::options);
         router.post(Registration.REGISTER_PATH).handler(BodyHandler.create()).handler(this::register);
@@ -69,6 +76,20 @@ public class PasskeyRoutes {
                         error -> refuse(ctx, error));
     }
 
+    private void signIn(RoutingContext ctx) {
+        withRequestContext(() -> security.login(ctx.body().asJsonObject(), ctx)
+                .call(verified -> blocking(() -> {
+                    users.updateCounter(verified.getCredentialID(), verified.getCounter());
+                    return verified;
+                })))
+                .subscribe().with(
+                        verified -> {
+                            security.rememberUser(verified.getUsername(), ctx);
+                            ctx.response().setStatusCode(204).end();
+                        },
+                        error -> refuseSignIn(ctx, error));
+    }
+
     private static Registration.Request request(RoutingContext ctx) {
         return new Registration.Request(ctx.pathParam("token"),
                 ctx.queryParams().get("username"), ctx.queryParams().get("displayName"),
@@ -94,10 +115,24 @@ public class PasskeyRoutes {
         return body.get().eventually(() -> requestContext.destroy(state));
     }
 
+    private static void refuseSignIn(RoutingContext ctx, Throwable error) {
+        if (error instanceof UnknownPasskeyException) {
+            LOG.info("Sign-in refused: " + error.getMessage());
+            end(ctx, 404, error.getMessage());
+        } else {
+            LOG.warn("Sign-in refused: " + error);
+            LOG.debug("Sign-in refused", error);
+            end(ctx, 401, "Signing in failed.");
+        }
+    }
+
     /** Only our own reasons are told; what went wrong with a credential goes to the log. */
     private static void refuse(RoutingContext ctx, Throwable error) {
         LOG.debug("Passkey registration refused", error);
-        ctx.response().setStatusCode(400).putHeader(HttpHeaders.CONTENT_TYPE, "text/plain;charset=UTF-8")
-                .end(error instanceof RefusedException ? error.getMessage() : "Registration failed.");
+        end(ctx, 400, error instanceof RefusedException ? error.getMessage() : "Registration failed.");
+    }
+
+    private static void end(RoutingContext ctx, int status, String message) {
+        ctx.response().setStatusCode(status).putHeader(HttpHeaders.CONTENT_TYPE, "text/plain;charset=UTF-8").end(message);
     }
 }
